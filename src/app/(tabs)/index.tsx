@@ -5,24 +5,35 @@ import { Icon } from '@/components/icon';
 import { ProdutoCard } from '@/components/produto-card';
 import { ScreenPadding, Tela } from '@/components/tela';
 import { FontFamily, Palette } from '@/constants/theme';
-import { CANAIS, type Canal, META_CMV, PRODUTOS } from '@/data/produtos';
+import { useAjustes } from '@/contexts/ajustes';
+import { CANAIS, type Canal } from '@/data/canais';
+import { obterCobrancas } from '@/db/ajustes';
+import { useProdutos } from '@/hooks/use-produtos';
+import { calcularCmv } from '@/utils/cmv';
 import { normalizar } from '@/utils/formato';
 
 export default function ProdutosScreen() {
+  const { ajustes } = useAjustes();
   const [busca, setBusca] = useState('');
   const [canal, setCanal] = useState<Canal>('Loja');
 
-  const doCanal = PRODUTOS.filter((produto) => produto.canal === canal);
+  const produtos = useProdutos(canal);
+  const doCanal = produtos ?? [];
+  const meta = `meta de CMV ${Math.round(ajustes.metaCmv * 100)}%`;
+  const quantidade = `${doCanal.length} ${doCanal.length === 1 ? 'pizza' : 'pizzas'}`;
+  const cobrancas = obterCobrancas(ajustes, canal);
   const termo = normalizar(busca);
   // Maior CMV primeiro: o que mais precisa de ajuste fica no topo.
   const visiveis = doCanal
     .filter((produto) => normalizar(produto.nome).includes(termo))
-    .sort((a, b) => b.cmv - a.cmv);
+    .map((produto) => ({
+      produto,
+      cmv: produto.custo === null ? null : calcularCmv(produto.custo, produto.preco, cobrancas),
+    }))
+    .sort((a, b) => (b.cmv ?? Number.MAX_VALUE) - (a.cmv ?? Number.MAX_VALUE));
 
   return (
-    <Tela
-      titulo="Produtos"
-      subtitulo={`${doCanal.length} ${doCanal.length === 1 ? 'pizza' : 'pizzas'} · meta de CMV ${META_CMV}%`}>
+    <Tela titulo="Produtos" subtitulo={produtos ? `${quantidade} · ${meta}` : meta}>
       <View style={styles.filtros}>
         <View style={styles.busca}>
           <Icon name="search" color={Palette.textSecondary} size={18} />
@@ -63,14 +74,16 @@ export default function ProdutosScreen() {
 
       <FlatList
         data={visiveis}
-        keyExtractor={(produto) => produto.id}
-        renderItem={({ item }) => <ProdutoCard produto={item} meta={META_CMV} />}
+        keyExtractor={(item) => String(item.produto.id)}
+        renderItem={({ item }) => <ProdutoCard {...item} meta={ajustes.metaCmv} />}
         ListEmptyComponent={
-          <Text style={styles.vazio}>
-            {doCanal.length === 0
-              ? `Nenhum produto cadastrado em ${canal}.`
-              : 'Nenhum produto encontrado.'}
-          </Text>
+          produtos ? (
+            <Text style={styles.vazio}>
+              {produtos.length === 0
+                ? `Nenhum produto cadastrado em ${canal}.`
+                : 'Nenhum produto encontrado.'}
+            </Text>
+          ) : undefined
         }
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"

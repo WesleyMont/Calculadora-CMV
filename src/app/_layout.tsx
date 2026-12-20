@@ -6,10 +6,14 @@ import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sa
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { View } from 'react-native';
 
 import { Palette } from '@/constants/theme';
+import { AjustesProvider } from '@/contexts/ajustes';
+import { migrar, NOME_DO_BANCO } from '@/db/migracoes';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -32,14 +36,18 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: Palette.background }}>
       <StatusBar style="dark" />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: Palette.background },
-        }}
-      />
-    </>
+      <SQLiteProvider databaseName={NOME_DO_BANCO} onInit={migrar}>
+        <AjustesProvider>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: Palette.background },
+            }}
+          />
+        </AjustesProvider>
+      </SQLiteProvider>
+    </View>
   );
 }

@@ -2,19 +2,26 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { CmvBadge } from '@/components/cmv-badge';
 import { FontFamily, Palette } from '@/constants/theme';
-import type { Produto } from '@/data/produtos';
+import type { Produto } from '@/db/produtos';
 import { formatarReais } from '@/utils/formato';
 
-export function ProdutoCard({ produto, meta }: { produto: Produto; meta: number }) {
+type ProdutoCardProps = {
+  produto: Produto;
+  cmv: number | null;
+  meta: number;
+};
+
+export function ProdutoCard({ produto, cmv, meta }: ProdutoCardProps) {
   return (
     <View style={styles.card}>
       <View style={styles.info}>
         <Text style={styles.nome}>{produto.nome}</Text>
         <Text style={styles.detalhe}>
-          {formatarReais(produto.preco)} · custo {formatarReais(produto.custo)}
+          {formatarReais(produto.preco)} ·{' '}
+          {produto.custo === null ? 'sem custo' : `custo ${formatarReais(produto.custo)}`}
         </Text>
       </View>
-      <CmvBadge cmv={produto.cmv} meta={meta} />
+      {produto.custo !== null && <CmvBadge cmv={cmv} meta={meta} />}
     </View>
   );
 }

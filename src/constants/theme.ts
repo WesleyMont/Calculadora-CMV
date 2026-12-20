@@ -66,13 +66,13 @@ export const MaxContentWidth = 800;
 
 /** Cores do app (tema claro único). */
 export const Palette = {
-  background: '#FCF7EE',
+  background: '#FBF6EE',
   surface: '#FFFFFF',
   border: '#EBDFD2',
-  text: '#2B1F1B',
+  text: '#2A1F1A',
   textSecondary: '#6B5A50',
   placeholder: '#757575',
-  primary: '#C2361D',
+  primary: '#C0391F',
   onPrimary: '#FFFFFF',
   successBackground: '#DCEFDD',
   successText: '#22602B',

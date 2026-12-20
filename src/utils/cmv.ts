@@ -1,0 +1,37 @@
+/** Cobranças de um canal de venda. Percentuais em fração: 0.23 = 23%. */
+export type Cobrancas = {
+  /** Desconto ou entrega por pedido, em reais. */
+  descontoEntrega: number;
+  /** Taxas do canal (comissão e pagamento), sem impostos. */
+  taxas: number;
+  /** Impostos sobre a venda. Opcional: sem ele, o cálculo considera só as taxas. */
+  impostos?: number;
+};
+
+/** Fração da venda que sobra depois das taxas do canal e dos impostos. */
+function fracaoLiquida({ taxas, impostos = 0 }: Cobrancas) {
+  return 1 - (taxas + impostos);
+}
+
+/** Quanto a loja recebe por pizza, depois de desconto/entrega, taxas e impostos (se houver). */
+export function calcularRecebido(preco: number, cobrancas: Cobrancas) {
+  return (preco - cobrancas.descontoEntrega) * fracaoLiquida(cobrancas);
+}
+
+/** CMV em fração (0.51 = 51%). `null` quando a venda não deixa nada a receber. */
+export function calcularCmv(custo: number, preco: number, cobrancas: Cobrancas) {
+  const recebido = calcularRecebido(preco, cobrancas);
+  return recebido > 0 ? custo / recebido : null;
+}
+
+/** Menor preço terminado em ,90 perto da meta: arredonda para cima e tira R$ 0,10. */
+export function calcularPrecoSugerido(custo: number, meta: number, cobrancas: Cobrancas) {
+  const liquido = fracaoLiquida(cobrancas);
+  if (meta <= 0 || liquido <= 0) {
+    throw new RangeError('A meta deve ser maior que 0 e taxas + impostos, menores que 100%.');
+  }
+  const preco = custo / (meta * liquido) + cobrancas.descontoEntrega;
+  // Descarta ruído de ponto flutuante para 56,0000000001 não virar 57.
+  const inteiro = Math.ceil(Number(preco.toFixed(6)));
+  return Number((inteiro - 0.1).toFixed(2));
+}
