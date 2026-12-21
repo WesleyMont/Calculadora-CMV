@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  Alert,
   Keyboard,
   Platform,
   Pressable,
@@ -14,6 +13,7 @@ import {
 import { ScreenPadding, Tela } from '@/components/tela';
 import { FontFamily, Palette } from '@/constants/theme';
 import { useAjustes } from '@/contexts/ajustes';
+import { avisar } from '@/utils/avisos';
 import { formatarPorcentagem, lerPorcentagem } from '@/utils/formato';
 
 // No web, a cor da bolinha ligada vem de uma propriedade própria do react-native-web.
@@ -30,13 +30,13 @@ export default function AjustesScreen() {
   function salvarImpostos() {
     const novo = lerPorcentagem(texto);
     if (novo === null) {
-      Alert.alert('Imposto inválido', 'Digite uma porcentagem como 6,5.');
+      avisar('Imposto inválido', 'Digite uma porcentagem como 6,5.');
       return;
     }
     // Taxas + impostos precisam ficar abaixo de 100% em todos os canais.
     const maiorTaxa = Math.max(...Object.values(ajustes.cobrancas).map((item) => item.taxas));
     if (novo + maiorTaxa >= 1) {
-      Alert.alert('Imposto alto demais', 'Somado às taxas do canal, passa de 100%.');
+      avisar('Imposto alto demais', 'Somado às taxas do canal, passa de 100%.');
       return;
     }
     setImpostos(novo);

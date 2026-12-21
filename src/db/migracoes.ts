@@ -1,13 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import {
-  AJUSTES_INICIAIS,
-  COBRANCAS_INICIAIS,
-  INSUMOS_INICIAIS,
-  PRODUTOS_INICIAIS,
-} from '@/db/dados-iniciais';
+import { AJUSTES_INICIAIS, COBRANCAS_INICIAIS } from '@/db/dados-iniciais';
 
-export const NOME_DO_BANCO = 'custopizza.db';
+export const NOME_DO_BANCO = 'calculadora-cmv.db';
 
 /**
  * Cada item leva o banco de uma versão para a seguinte.
@@ -52,22 +47,20 @@ async function criarBanco(db: SQLiteDatabase) {
       CHECK ((canal = 'iFood') = (modalidade <> 'padrao'))
     );
 
-    -- Preço por kg ou por unidade.
+    -- Preço por kg, por litro ou por unidade.
     CREATE TABLE insumos (
       id INTEGER PRIMARY KEY,
       nome TEXT NOT NULL UNIQUE COLLATE NOCASE,
-      unidade TEXT NOT NULL CHECK (unidade IN ('kg', 'un')),
+      unidade TEXT NOT NULL CHECK (unidade IN ('kg', 'L', 'un')),
       preco REAL NOT NULL CHECK (preco >= 0)
     );
 
-    -- custo_informado só vale enquanto o produto não tem ficha técnica.
     CREATE TABLE produtos (
       id INTEGER PRIMARY KEY,
-      nome TEXT NOT NULL UNIQUE COLLATE NOCASE,
-      custo_informado REAL CHECK (custo_informado >= 0)
+      nome TEXT NOT NULL UNIQUE COLLATE NOCASE
     );
 
-    -- Ficha técnica. Quantidade na unidade do insumo: 0.3 = 300 g quando ele é por kg.
+    -- Ficha técnica. Quantidade na unidade do insumo: 0.15 = 150 g quando ele é por kg.
     CREATE TABLE ficha_itens (
       produto_id INTEGER NOT NULL REFERENCES produtos (id) ON DELETE CASCADE,
       insumo_id INTEGER NOT NULL REFERENCES insumos (id) ON DELETE RESTRICT,
@@ -83,17 +76,15 @@ async function criarBanco(db: SQLiteDatabase) {
       PRIMARY KEY (produto_id, canal)
     );
 
-    -- Custo sempre calculado: mudar um insumo reflete em todas as pizzas que o usam.
+    -- Custo sempre calculado: mudar um insumo reflete em todos os produtos que o usam.
+    -- Sem ingredientes, o custo é NULL.
     CREATE VIEW produtos_com_custo AS
     SELECT
       p.id,
       p.nome,
-      COALESCE(
-        (SELECT SUM(f.quantidade * i.preco)
-           FROM ficha_itens f JOIN insumos i ON i.id = f.insumo_id
-          WHERE f.produto_id = p.id),
-        p.custo_informado
-      ) AS custo
+      (SELECT SUM(f.quantidade * i.preco)
+         FROM ficha_itens f JOIN insumos i ON i.id = f.insumo_id
+        WHERE f.produto_id = p.id) AS custo
     FROM produtos p;
   `);
 
@@ -108,22 +99,5 @@ async function criarBanco(db: SQLiteDatabase) {
       'INSERT INTO cobrancas (canal, modalidade, desconto_entrega, taxas) VALUES (?, ?, ?, ?)',
       [item.canal, item.modalidade, item.descontoEntrega, item.taxas],
     );
-  }
-  for (const item of INSUMOS_INICIAIS) {
-    await db.runAsync('INSERT INTO insumos (nome, unidade, preco) VALUES (?, ?, ?)', [
-      item.nome,
-      item.unidade,
-      item.preco,
-    ]);
-  }
-  for (const item of PRODUTOS_INICIAIS) {
-    const { lastInsertRowId } = await db.runAsync(
-      'INSERT INTO produtos (nome, custo_informado) VALUES (?, ?)',
-      [item.nome, item.custo],
-    );
-    await db.runAsync("INSERT INTO precos (produto_id, canal, preco) VALUES (?, 'Loja', ?)", [
-      lastInsertRowId,
-      item.precoLoja,
-    ]);
   }
 }

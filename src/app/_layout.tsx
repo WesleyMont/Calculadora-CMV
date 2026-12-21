@@ -11,11 +11,21 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 
-import { Palette } from '@/constants/theme';
+import { FontFamily, Palette } from '@/constants/theme';
 import { AjustesProvider } from '@/contexts/ajustes';
 import { migrar, NOME_DO_BANCO } from '@/db/migracoes';
 
 SplashScreen.preventAutoHideAsync();
+
+/** Cabeçalho com botão de voltar, usado nas telas de produto. */
+const cabecalho = {
+  headerShown: true,
+  headerBackButtonDisplayMode: 'minimal',
+  headerTintColor: Palette.primary,
+  headerStyle: { backgroundColor: Palette.background },
+  headerShadowVisible: false,
+  headerTitleStyle: { fontFamily: FontFamily.bold, color: Palette.text },
+} as const;
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
@@ -44,8 +54,10 @@ export default function RootLayout() {
             screenOptions={{
               headerShown: false,
               contentStyle: { backgroundColor: Palette.background },
-            }}
-          />
+            }}>
+            <Stack.Screen name="produto/novo" options={{ ...cabecalho, title: 'Novo produto' }} />
+            <Stack.Screen name="produto/[id]" options={{ ...cabecalho, title: 'Produto' }} />
+          </Stack>
         </AjustesProvider>
       </SQLiteProvider>
     </View>

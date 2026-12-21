@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -20,7 +21,7 @@ export default function ProdutosScreen() {
   const produtos = useProdutos(canal);
   const doCanal = produtos ?? [];
   const meta = `meta de CMV ${Math.round(ajustes.metaCmv * 100)}%`;
-  const quantidade = `${doCanal.length} ${doCanal.length === 1 ? 'pizza' : 'pizzas'}`;
+  const quantidade = `${doCanal.length} ${doCanal.length === 1 ? 'produto' : 'produtos'}`;
   const cobrancas = obterCobrancas(ajustes, canal);
   const termo = normalizar(busca);
   // Maior CMV primeiro: o que mais precisa de ajuste fica no topo.
@@ -28,7 +29,10 @@ export default function ProdutosScreen() {
     .filter((produto) => normalizar(produto.nome).includes(termo))
     .map((produto) => ({
       produto,
-      cmv: produto.custo === null ? null : calcularCmv(produto.custo, produto.preco, cobrancas),
+      cmv:
+        produto.custo === null || produto.preco === null
+          ? null
+          : calcularCmv(produto.custo, produto.preco, cobrancas),
     }))
     .sort((a, b) => (b.cmv ?? Number.MAX_VALUE) - (a.cmv ?? Number.MAX_VALUE));
 
@@ -75,14 +79,30 @@ export default function ProdutosScreen() {
       <FlatList
         data={visiveis}
         keyExtractor={(item) => String(item.produto.id)}
-        renderItem={({ item }) => <ProdutoCard {...item} meta={ajustes.metaCmv} />}
+        renderItem={({ item }) => (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Abre os ingredientes e preços do produto"
+            onPress={() =>
+              router.push({ pathname: '/produto/[id]', params: { id: item.produto.id } })
+            }
+            style={({ pressed }) => pressed && styles.pressed}>
+            <ProdutoCard {...item} meta={ajustes.metaCmv} />
+          </Pressable>
+        )}
         ListEmptyComponent={
           produtos ? (
-            <Text style={styles.vazio}>
-              {produtos.length === 0
-                ? `Nenhum produto cadastrado em ${canal}.`
-                : 'Nenhum produto encontrado.'}
-            </Text>
+            produtos.length === 0 ? (
+              <View style={styles.boasVindas}>
+                <Text style={styles.boasVindasTitulo}>Nenhum produto ainda</Text>
+                <Text style={styles.boasVindasTexto}>
+                  Toque em + para criar o primeiro. Depois adicione os ingredientes com o preço de
+                  cada um, e o app calcula o custo e o CMV.
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.vazio}>Nenhum produto encontrado.</Text>
+            )
           ) : undefined
         }
         keyboardShouldPersistTaps="handled"
@@ -90,10 +110,10 @@ export default function ProdutosScreen() {
         contentContainerStyle={styles.lista}
       />
 
-      {/* TODO: abrir o cadastro de produto quando a tela existir. */}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Adicionar produto"
+        onPress={() => router.push('/produto/novo')}
         style={({ pressed }) => [styles.fab, pressed && styles.pressed]}>
         <Icon name="plus" color={Palette.onPrimary} size={24} />
       </Pressable>
@@ -160,6 +180,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: ScreenPadding,
     // Espaço para o último item não ficar atrás do botão flutuante.
     paddingBottom: 88,
+  },
+  boasVindas: {
+    marginTop: 24,
+    gap: 6,
+    alignItems: 'center',
+    paddingHorizontal: 12,
+  },
+  boasVindasTitulo: {
+    fontFamily: FontFamily.bold,
+    fontSize: 16,
+    color: Palette.text,
+  },
+  boasVindasTexto: {
+    textAlign: 'center',
+    fontFamily: FontFamily.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    color: Palette.textSecondary,
   },
   vazio: {
     marginTop: 24,

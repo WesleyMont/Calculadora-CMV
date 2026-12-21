@@ -17,11 +17,11 @@ export function ProdutoCard({ produto, cmv, meta }: ProdutoCardProps) {
       <View style={styles.info}>
         <Text style={styles.nome}>{produto.nome}</Text>
         <Text style={styles.detalhe}>
-          {formatarReais(produto.preco)} ·{' '}
-          {produto.custo === null ? 'sem custo' : `custo ${formatarReais(produto.custo)}`}
+          {produto.preco === null ? 'sem preço' : formatarReais(produto.preco)} ·{' '}
+          {produto.custo === null ? 'sem ingredientes' : `custo ${formatarReais(produto.custo)}`}
         </Text>
       </View>
-      {produto.custo !== null && <CmvBadge cmv={cmv} meta={meta} />}
+      {produto.custo !== null && produto.preco !== null && <CmvBadge cmv={cmv} meta={meta} />}
     </View>
   );
 }

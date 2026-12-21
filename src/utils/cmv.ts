@@ -13,7 +13,7 @@ function fracaoLiquida({ taxas, impostos = 0 }: Cobrancas) {
   return 1 - (taxas + impostos);
 }
 
-/** Quanto a loja recebe por pizza, depois de desconto/entrega, taxas e impostos (se houver). */
+/** Quanto a loja recebe por venda, depois de desconto/entrega, taxas e impostos (se houver). */
 export function calcularRecebido(preco: number, cobrancas: Cobrancas) {
   return (preco - cobrancas.descontoEntrega) * fracaoLiquida(cobrancas);
 }

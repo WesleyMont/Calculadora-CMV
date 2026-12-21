@@ -1,3 +1,5 @@
+import type { Unidade } from '@/db/insumos';
+
 /** 34.9 -> "R$ 34,90" */
 export function formatarReais(valor: number) {
   const [inteiro, centavos] = valor.toFixed(2).split('.');
@@ -18,6 +20,7 @@ export function lerReais(texto: string) {
   const limpo = texto.trim().replace(',', '.');
   return /^\d+(\.\d{1,2})?$/.test(limpo) ? Number(limpo) : null;
 }
+
 /** "6,5" -> 0.065. Devolve `null` se o texto não for uma porcentagem válida. */
 export function lerPorcentagem(texto: string) {
   const limpo = texto.trim().replace(',', '.');
@@ -27,4 +30,33 @@ export function lerPorcentagem(texto: string) {
 /** 0.065 -> "6,5%" */
 export function formatarPorcentagem(fracao: number) {
   return `${String(Math.round(fracao * 10000) / 100).replace('.', ',')}%`;
+}
+/** Como a quantidade é digitada: gramas para kg, ml para litro, unidades para un. */
+const MEDIDAS = {
+  kg: { digitada: 'g', fator: 1000 },
+  L: { digitada: 'ml', fator: 1000 },
+  un: { digitada: 'un', fator: 1 },
+} as const;
+
+/** kg -> "g"; L -> "ml"; un -> "un". */
+export function medidaDigitada(unidade: Unidade) {
+  return MEDIDAS[unidade].digitada;
+}
+
+/** "150" g -> 0.15 kg; "1" un -> 1. Devolve `null` se não for uma quantidade maior que zero. */
+export function lerQuantidade(texto: string, unidade: Unidade) {
+  const limpo = texto.trim().replace(',', '.');
+  if (!/^\d+(\.\d{1,3})?$/.test(limpo) || Number(limpo) === 0) return null;
+  return Number(limpo) / MEDIDAS[unidade].fator;
+}
+
+/** 0.15 kg -> "150"; 0.5 un -> "0,5". Para preencher o campo de edição. */
+export function quantidadeParaTexto(quantidade: number, unidade: Unidade) {
+  const valor = Math.round(quantidade * MEDIDAS[unidade].fator * 1000) / 1000;
+  return String(valor).replace('.', ',');
+}
+
+/** 0.15 kg -> "150 g"; 0.2 L -> "200 ml"; 1 un -> "1 un". */
+export function formatarQuantidade(quantidade: number, unidade: Unidade) {
+  return `${quantidadeParaTexto(quantidade, unidade)} ${medidaDigitada(unidade)}`;
 }
