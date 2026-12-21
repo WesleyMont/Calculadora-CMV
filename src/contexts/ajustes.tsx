@@ -1,11 +1,12 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, type ReactNode, use, useEffect, useState } from 'react';
 
-import { type Ajustes, carregarAjustes, salvarIncluirImpostos } from '@/db/ajustes';
+import { type Ajustes, carregarAjustes, salvarImpostos, salvarIncluirImpostos } from '@/db/ajustes';
 
 type AjustesContextValue = {
   ajustes: Ajustes;
   setIncluirImpostos: (incluir: boolean) => void;
+  setImpostos: (impostos: number) => void;
 };
 
 const AjustesContext = createContext<AjustesContextValue | null>(null);
@@ -29,7 +30,16 @@ export function AjustesProvider({ children }: { children: ReactNode }) {
     salvarIncluirImpostos(db, incluirImpostos).catch(setErro);
   }
 
-  return <AjustesContext value={{ ajustes, setIncluirImpostos }}>{children}</AjustesContext>;
+  function setImpostos(impostos: number) {
+    setAjustes((atual) => atual && { ...atual, impostos });
+    salvarImpostos(db, impostos).catch(setErro);
+  }
+
+  return (
+    <AjustesContext value={{ ajustes, setIncluirImpostos, setImpostos }}>
+      {children}
+    </AjustesContext>
+  );
 }
 
 export function useAjustes() {

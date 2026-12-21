@@ -56,3 +56,6 @@ export function obterCobrancas(ajustes: Ajustes, canal: Canal): Cobrancas {
   const cobrancas = ajustes.cobrancas[canal];
   return ajustes.incluirImpostos ? { ...cobrancas, impostos: ajustes.impostos } : cobrancas;
 }
+export async function salvarImpostos(db: SQLiteDatabase, impostos: number) {
+  await db.runAsync('UPDATE ajustes SET impostos = ? WHERE id = 1', [impostos]);
+}

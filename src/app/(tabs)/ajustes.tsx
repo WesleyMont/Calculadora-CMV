@@ -1,15 +1,47 @@
-import { Platform, StyleSheet, Switch, Text, View } from 'react-native';
+import { useState } from 'react';
+import {
+  Alert,
+  Keyboard,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { ScreenPadding, Tela } from '@/components/tela';
 import { FontFamily, Palette } from '@/constants/theme';
 import { useAjustes } from '@/contexts/ajustes';
+import { formatarPorcentagem, lerPorcentagem } from '@/utils/formato';
 
 // No web, a cor da bolinha ligada vem de uma propriedade própria do react-native-web.
 const switchWebProps = Platform.select({ web: { activeThumbColor: Palette.surface } });
 
 export default function AjustesScreen() {
-  const { ajustes, setIncluirImpostos } = useAjustes();
+  const { ajustes, setIncluirImpostos, setImpostos } = useAjustes();
   const { impostos, incluirImpostos } = ajustes;
+
+  // O que está salvo, sem o "%": 0.065 -> "6,5".
+  const salvo = formatarPorcentagem(impostos).slice(0, -1);
+  const [texto, setTexto] = useState(salvo);
+
+  function salvarImpostos() {
+    const novo = lerPorcentagem(texto);
+    if (novo === null) {
+      Alert.alert('Imposto inválido', 'Digite uma porcentagem como 6,5.');
+      return;
+    }
+    // Taxas + impostos precisam ficar abaixo de 100% em todos os canais.
+    const maiorTaxa = Math.max(...Object.values(ajustes.cobrancas).map((item) => item.taxas));
+    if (novo + maiorTaxa >= 1) {
+      Alert.alert('Imposto alto demais', 'Somado às taxas do canal, passa de 100%.');
+      return;
+    }
+    setImpostos(novo);
+    Keyboard.dismiss();
+  }
 
   return (
     <Tela titulo="Ajustes">
@@ -18,7 +50,7 @@ export default function AjustesScreen() {
           <Text style={styles.rotulo}>Incluir impostos nos cálculos</Text>
           <Text style={styles.detalhe}>
             {incluirImpostos
-              ? `${Math.round(impostos * 100)}% descontados de cada venda`
+              ? `${formatarPorcentagem(impostos)} descontados de cada venda`
               : 'CMV calculado só com as taxas do canal'}
           </Text>
         </View>
@@ -32,6 +64,26 @@ export default function AjustesScreen() {
           {...switchWebProps}
         />
       </View>
+
+      {incluirImpostos && (
+        <View style={styles.cartao}>
+          <Text style={[styles.rotulo, styles.textos]}>Impostos sobre a venda</Text>
+          <TextInput
+            style={styles.campo}
+            value={texto}
+            onChangeText={setTexto}
+            keyboardType="decimal-pad"
+            accessibilityLabel="Impostos sobre a venda, em porcentagem"
+            selectTextOnFocus
+          />
+          <Text style={styles.rotulo}>%</Text>
+          {texto !== salvo && (
+            <Pressable style={styles.botao} onPress={salvarImpostos}>
+              <Text style={styles.botaoTexto}>Salvar</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
     </Tela>
   );
 }
@@ -65,5 +117,29 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 20,
     color: Palette.textSecondary,
+  },
+  campo: {
+    width: 70,
+    height: 44,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    borderRadius: 10,
+    textAlign: 'right',
+    fontFamily: FontFamily.regular,
+    fontSize: 15,
+    color: Palette.text,
+  },
+  botao: {
+    height: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: Palette.primary,
+  },
+  botaoTexto: {
+    fontFamily: FontFamily.bold,
+    fontSize: 14,
+    color: Palette.onPrimary,
   },
 });
