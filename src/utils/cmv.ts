@@ -35,3 +35,8 @@ export function calcularPrecoSugerido(custo: number, meta: number, cobrancas: Co
   const inteiro = Math.ceil(Number(preco.toFixed(6)));
   return Number((inteiro - 0.1).toFixed(2));
 }
+
+/** Quanto sobra por venda depois de pagar os ingredientes: valor recebido menos o custo. */
+export function calcularSobra(custo: number, preco: number, cobrancas: Cobrancas) {
+  return calcularRecebido(preco, cobrancas) - custo;
+}

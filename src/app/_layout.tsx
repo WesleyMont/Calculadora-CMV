@@ -57,6 +57,10 @@ export default function RootLayout() {
             }}>
             <Stack.Screen name="produto/novo" options={{ ...cabecalho, title: 'Novo produto' }} />
             <Stack.Screen name="produto/[id]" options={{ ...cabecalho, title: 'Produto' }} />
+            <Stack.Screen
+              name="preco-sugerido/[id]"
+              options={{ ...cabecalho, title: 'Preço sugerido' }}
+            />
           </Stack>
         </AjustesProvider>
       </SQLiteProvider>

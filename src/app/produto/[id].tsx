@@ -147,6 +147,17 @@ export default function ProdutoScreen() {
         <Text style={styles.detalhe}>Meta de CMV {formatarPorcentagem(ajustes.metaCmv)}</Text>
       </View>
 
+      {produto.custo !== null && (
+        <Pressable
+          accessibilityRole="button"
+          style={styles.botaoSugerido}
+          onPress={() =>
+            router.push({ pathname: '/preco-sugerido/[id]', params: { id: produtoId } })
+          }>
+          <Text style={styles.botaoSugeridoTexto}>Ver preço sugerido</Text>
+        </Pressable>
+      )}
+
       <Text style={styles.secao}>Preço de venda</Text>
       {CANAIS.map((canal) => {
         const preco = precos[canal];
@@ -414,6 +425,15 @@ const styles = StyleSheet.create({
   chipTextoSelecionado: { color: Palette.surface },
   chipNovo: { borderColor: Palette.primary },
   chipNovoTexto: { fontFamily: FontFamily.semiBold, color: Palette.primary },
+  botaoSugerido: {
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: Palette.primary,
+    borderRadius: 12,
+  },
+  botaoSugeridoTexto: { fontFamily: FontFamily.semiBold, fontSize: 15, color: Palette.primary },
   excluir: { marginTop: 24, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   excluirTexto: { fontFamily: FontFamily.semiBold, fontSize: 14, color: Palette.dangerText },
 });
