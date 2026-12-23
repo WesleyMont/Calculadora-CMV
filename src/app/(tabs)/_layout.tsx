@@ -1,11 +1,17 @@
+import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { FontFamily, Palette } from '@/constants/theme';
+import { useAjustes } from '@/contexts/ajustes';
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const { ajustes } = useAjustes();
+
+  // No primeiro uso, a boas-vindas pergunta os canais e as taxas antes de tudo.
+  if (!ajustes.configurado) return <Redirect href="/boas-vindas" />;
 
   return (
     <Tabs

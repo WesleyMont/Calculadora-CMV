@@ -13,9 +13,11 @@ const MIGRACOES: ((db: SQLiteDatabase) => Promise<void>)[] = [
   criarFretes,
   incluirFreteNaLoja,
   incluirMargemAtencao,
+  criarCanais,
 ];
 
-export async function migrar(db: SQLiteDatabase) {
+/** `ateVersao` só serve aos testes, para montar um banco antigo. */
+export async function migrar(db: SQLiteDatabase, ateVersao = MIGRACOES.length) {
   await db.execAsync('PRAGMA journal_mode = WAL');
   // Vale por conexão e não tem efeito dentro de transação.
   await db.execAsync('PRAGMA foreign_keys = ON');
@@ -23,7 +25,7 @@ export async function migrar(db: SQLiteDatabase) {
   const linha = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const versaoAtual = linha?.user_version ?? 0;
 
-  for (let versao = versaoAtual; versao < MIGRACOES.length; versao++) {
+  for (let versao = versaoAtual; versao < ateVersao; versao++) {
     await db.withTransactionAsync(async () => {
       await MIGRACOES[versao](db);
       await db.execAsync(`PRAGMA user_version = ${versao + 1}`);
@@ -156,5 +158,56 @@ async function incluirMargemAtencao(db: SQLiteDatabase) {
   await db.execAsync(`
     ALTER TABLE ajustes ADD COLUMN margem_atencao REAL NOT NULL DEFAULT 0.05
       CHECK (margem_atencao > 0 AND margem_atencao < 1);
+  `);
+}
+
+/**
+ * v5: canais livres. Cada canal vira uma linha de `canais`, com suas taxas e seu frete grátis,
+ * e `precos` passa a apontar para o canal pelo id. O plano do iFood deixa de existir: fica a taxa
+ * do plano escolhido, e quem usa os dois cria um canal para cada.
+ * Bancos que já têm produtos ou insumos pulam a tela de boas-vindas.
+ */
+async function criarCanais(db: SQLiteDatabase) {
+  await db.execAsync(`
+    CREATE TABLE canais (
+      id INTEGER PRIMARY KEY,
+      nome TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      taxas REAL NOT NULL CHECK (taxas >= 0 AND taxas < 1),
+      frete_ativo INTEGER NOT NULL CHECK (frete_ativo IN (0, 1)),
+      frete REAL NOT NULL CHECK (frete >= 0),
+      ordem INTEGER NOT NULL
+    );
+
+    INSERT INTO canais (nome, taxas, frete_ativo, frete, ordem)
+    SELECT c.canal,
+           c.taxas,
+           COALESCE(f.ativo = 1 AND f.valor > 0, 0),
+           COALESCE(f.valor, 0),
+           CASE c.canal WHEN 'Loja' THEN 1 WHEN 'iFood' THEN 2 ELSE 3 END
+      FROM cobrancas c
+      JOIN ajustes a ON a.id = 1
+      LEFT JOIN fretes f ON f.canal = c.canal
+     WHERE c.modalidade = CASE c.canal WHEN 'iFood' THEN a.plano_ifood ELSE 'padrao' END;
+
+    CREATE TABLE precos_v5 (
+      produto_id INTEGER NOT NULL REFERENCES produtos (id) ON DELETE CASCADE,
+      canal_id INTEGER NOT NULL REFERENCES canais (id) ON DELETE CASCADE,
+      preco REAL NOT NULL CHECK (preco > 0),
+      PRIMARY KEY (produto_id, canal_id)
+    );
+    INSERT INTO precos_v5 (produto_id, canal_id, preco)
+    SELECT p.produto_id, c.id, p.preco FROM precos p JOIN canais c ON c.nome = p.canal;
+    DROP TABLE precos;
+    ALTER TABLE precos_v5 RENAME TO precos;
+    CREATE INDEX precos_canal ON precos (canal_id);
+
+    DROP TABLE fretes;
+    DROP TABLE cobrancas;
+    ALTER TABLE ajustes DROP COLUMN plano_ifood;
+
+    ALTER TABLE ajustes ADD COLUMN configurado INTEGER NOT NULL DEFAULT 0
+      CHECK (configurado IN (0, 1));
+    UPDATE ajustes SET configurado = 1
+     WHERE EXISTS (SELECT 1 FROM produtos) OR EXISTS (SELECT 1 FROM insumos);
   `);
 }

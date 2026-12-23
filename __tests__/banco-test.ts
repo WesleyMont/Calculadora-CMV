@@ -2,14 +2,21 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import {
   carregarAjustes,
+  concluirBoasVindas,
   obterCobrancas,
-  salvarFrete,
   salvarIncluirImpostos,
   salvarMargemAtencao,
   salvarMetaCmv,
-  salvarPlanoIfood,
-  salvarTaxas,
 } from '@/db/ajustes';
+import {
+  criarCanal,
+  definirCanais,
+  excluirCanal,
+  listarCanais,
+  renomearCanal,
+  salvarFreteCanal,
+  salvarTaxasCanal,
+} from '@/db/canais';
 import { listarFicha, removerItemFicha, salvarItemFicha } from '@/db/ficha';
 import { criarInsumo, editarInsumo, excluirInsumo, listarInsumos } from '@/db/insumos';
 import { migrar } from '@/db/migracoes';
@@ -24,7 +31,6 @@ import {
   renomearProduto,
   salvarPreco,
 } from '@/db/produtos';
-import { calcularPrecoSugerido } from '@/utils/cmv';
 
 import { criarBancoEmMemoria } from '../test-utils/banco-em-memoria';
 
@@ -34,6 +40,13 @@ beforeEach(async () => {
   db = criarBancoEmMemoria();
   await migrar(db);
 });
+
+/** O canal com esse nome; falha o teste se não existir. */
+async function canal(nome: string) {
+  const encontrado = (await listarCanais(db)).find((item) => item.nome === nome);
+  if (!encontrado) throw new Error(`Canal ${nome} não existe.`);
+  return encontrado;
+}
 
 /** X-Burger: 1 pão (R$ 2,50/un) + 150 g de carne (R$ 45/kg) + 30 ml de molho (R$ 20/L). */
 async function criarXBurger() {
@@ -47,19 +60,29 @@ async function criarXBurger() {
   return { produto, pao, carne, molho };
 }
 
-test('começa sem insumos nem produtos, mas com ajustes e taxas', async () => {
+test('começa vazio, com Loja e iFood sem frete grátis, e pede a boas-vindas', async () => {
   expect(await listarInsumos(db)).toEqual([]);
-  expect(await listarProdutos(db, 'Loja')).toEqual([]);
   const ajustes = await carregarAjustes(db);
-  expect(ajustes.metaCmv).toBe(0.35);
-  expect(ajustes.margemAtencao).toBe(0.05);
-  expect(Object.keys(ajustes.cobrancas).sort()).toEqual(['99Food', 'Loja', 'iFood']);
+  expect(ajustes).toMatchObject({
+    metaCmv: 0.35,
+    margemAtencao: 0.05,
+    impostos: 0.04,
+    incluirImpostos: true,
+    configurado: false,
+  });
+  expect(ajustes.canais.map(({ id, ...resto }) => resto)).toEqual([
+    { nome: 'Loja', taxas: 0, freteAtivo: false, frete: 0 },
+    { nome: 'iFood', taxas: 0.262, freteAtivo: false, frete: 0 },
+  ]);
+  expect(await listarProdutos(db, ajustes.canais[0].id)).toEqual([]);
+  const versao = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  expect(versao!.user_version).toBe(5);
 });
 
 test('abrir o app de novo não recria o banco nem apaga o que foi cadastrado', async () => {
   await criarXBurger();
   await migrar(db);
-  expect(await listarProdutos(db, 'Loja')).toHaveLength(1);
+  expect(await listarProdutos(db, (await canal('Loja')).id)).toHaveLength(1);
   expect(await listarInsumos(db)).toHaveLength(3);
 });
 
@@ -80,26 +103,29 @@ test('o custo é a soma dos ingredientes e acompanha o preço dos insumos', asyn
 test('produto sem ingredientes não tem custo, e sem preço aparece em todos os canais', async () => {
   const produto = await criarProduto(db, 'Combo');
   expect((await carregarProduto(db, produto))!.custo).toBeNull();
-  expect(await listarProdutos(db, 'iFood')).toEqual([
+  expect(await listarProdutos(db, (await canal('iFood')).id)).toEqual([
     { id: produto, nome: 'Combo', custo: null, preco: null },
   ]);
 });
 
 test('o preço é por canal', async () => {
   const { produto } = await criarXBurger();
-  await salvarPreco(db, produto, 'Loja', 29.9);
-  await salvarPreco(db, produto, 'iFood', 39.9);
-  await salvarPreco(db, produto, 'Loja', 31.9);
-  expect(await listarPrecos(db, produto)).toEqual({ Loja: 31.9, iFood: 39.9 });
-  expect((await listarProdutos(db, '99Food'))[0].preco).toBeNull();
+  const loja = (await canal('Loja')).id;
+  const ifood = (await canal('iFood')).id;
+  await salvarPreco(db, produto, loja, 29.9);
+  await salvarPreco(db, produto, ifood, 39.9);
+  await salvarPreco(db, produto, loja, 31.9);
+  expect(await listarPrecos(db, produto)).toEqual({ [loja]: 31.9, [ifood]: 39.9 });
+  expect((await listarProdutos(db, ifood))[0].preco).toBe(39.9);
 
-  await removerPreco(db, produto, 'iFood');
-  expect(await listarPrecos(db, produto)).toEqual({ Loja: 31.9 });
+  await removerPreco(db, produto, ifood);
+  expect(await listarPrecos(db, produto)).toEqual({ [loja]: 31.9 });
+  expect((await listarProdutos(db, ifood))[0].preco).toBeNull();
 });
 
 test('não deixa apagar insumo em uso, e apagar o produto limpa ingredientes e preços', async () => {
   const { produto, pao } = await criarXBurger();
-  await salvarPreco(db, produto, 'Loja', 29.9);
+  await salvarPreco(db, produto, (await canal('Loja')).id, 29.9);
   expect((await listarInsumos(db)).find(({ id }) => id === pao)!.usos).toBe(1);
 
   await expect(excluirInsumo(db, pao)).rejects.toThrow(/FOREIGN KEY/);
@@ -121,113 +147,152 @@ test('nome repetido é recusado, sem diferenciar maiúsculas', async () => {
   expect(ehNomeRepetido(await criarProduto(db, ' X-SALADA ').catch((erro) => erro))).toBe(true);
 });
 
-test('a opção de impostos fica gravada', async () => {
+test('a opção de impostos, a meta e a margem ficam gravadas', async () => {
   await salvarIncluirImpostos(db, false);
-  await migrar(db);
-  expect((await carregarAjustes(db)).incluirImpostos).toBe(false);
-});
-
-test('o plano do iFood define as taxas do canal', async () => {
-  expect((await carregarAjustes(db)).cobrancas.iFood.taxas).toBeCloseTo(0.262, 5);
-  await db.runAsync("UPDATE ajustes SET plano_ifood = 'propria'");
-  expect((await carregarAjustes(db)).cobrancas.iFood.taxas).toBeCloseTo(0.152, 5);
-});
-
-test('as taxas iniciais reproduzem os preços sugeridos do documento', async () => {
-  const ajustes = await carregarAjustes(db);
-  const sugerido = (canal: 'Loja' | 'iFood' | '99Food') =>
-    calcularPrecoSugerido(16.16, ajustes.metaCmv, obterCobrancas(ajustes, canal));
-  expect([sugerido('Loja'), sugerido('iFood'), sugerido('99Food')]).toEqual([55.9, 80.9, 71.9]);
-});
-
-test('o frete grátis começa ligado nos três canais e soma ao valor por pedido', async () => {
-  const ajustes = await carregarAjustes(db);
-  expect(ajustes.fretes).toEqual({
-    Loja: { ativo: true, valor: 5 },
-    iFood: { ativo: true, valor: 12.99 },
-    '99Food': { ativo: true, valor: 16 },
-  });
-  // Sem o frete, nenhum canal tem valor fixo por pedido.
-  expect(ajustes.cobrancas.iFood.descontoEntrega).toBe(0);
-  expect(ajustes.cobrancas.Loja.descontoEntrega).toBe(0);
-  expect(obterCobrancas(ajustes, 'iFood').descontoEntrega).toBe(12.99);
-  expect(obterCobrancas(ajustes, 'Loja').descontoEntrega).toBe(5);
-
-  await salvarFrete(db, 'iFood', { ativo: false, valor: 12.99 });
-  await salvarFrete(db, '99Food', { ativo: true, valor: 9.9 });
-  await salvarFrete(db, 'Loja', { ativo: false, valor: 5 });
-  const depois = await carregarAjustes(db);
-  expect(obterCobrancas(depois, 'Loja').descontoEntrega).toBe(0);
-  expect(obterCobrancas(depois, 'iFood').descontoEntrega).toBe(0);
-  expect(obterCobrancas(depois, '99Food').descontoEntrega).toBe(9.9);
-});
-
-test('um banco da versão 1 ganha o frete dos três canais sem perder o que foi cadastrado', async () => {
-  const { produto } = await criarXBurger();
-  // Volta o banco ao jeito da versão 1: sem a tabela fretes, com o frete dentro das cobranças.
-  await db.execAsync(`
-    DROP TABLE fretes;
-    ALTER TABLE ajustes DROP COLUMN margem_atencao;
-    UPDATE cobrancas SET desconto_entrega = 12.99 WHERE canal = 'iFood';
-    UPDATE cobrancas SET desconto_entrega = 16 WHERE canal = '99Food';
-    UPDATE cobrancas SET desconto_entrega = 5 WHERE canal = 'Loja';
-    PRAGMA user_version = 1;
-  `);
-
-  await migrar(db);
-
-  const ajustes = await carregarAjustes(db);
-  expect(ajustes.fretes.iFood).toEqual({ ativo: true, valor: 12.99 });
-  expect(obterCobrancas(ajustes, '99Food').descontoEntrega).toBe(16);
-  expect(ajustes.fretes.Loja).toEqual({ ativo: true, valor: 5 });
-  expect(obterCobrancas(ajustes, 'Loja').descontoEntrega).toBe(5);
-  expect(ajustes.margemAtencao).toBe(0.05);
-  expect((await carregarProduto(db, produto))!.custo).toBeCloseTo(9.85, 5);
-  const versao = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-  expect(versao!.user_version).toBe(4);
-});
-
-test('um banco da versão 2 ganha o frete da Loja e mantém os fretes já ajustados', async () => {
-  await salvarFrete(db, 'iFood', { ativo: false, valor: 10 });
-  // Volta o banco ao jeito da versão 2: fretes só do iFood e da 99Food, Loja nas cobranças.
-  await db.execAsync(`
-    DELETE FROM fretes WHERE canal = 'Loja';
-    ALTER TABLE ajustes DROP COLUMN margem_atencao;
-    UPDATE cobrancas SET desconto_entrega = 5 WHERE canal = 'Loja';
-    PRAGMA user_version = 2;
-  `);
-
-  await migrar(db);
-
-  const { fretes } = await carregarAjustes(db);
-  expect(fretes).toEqual({
-    Loja: { ativo: true, valor: 5 },
-    iFood: { ativo: false, valor: 10 },
-    '99Food': { ativo: true, valor: 16 },
-  });
-});
-
-test('a meta, o plano do iFood e as taxas ficam gravados', async () => {
   await salvarMetaCmv(db, 0.3);
   await salvarMargemAtencao(db, 0.08);
-  await salvarTaxas(db, 'Loja', 0.02);
-  await salvarTaxas(db, '99Food', 0.15);
-  // No iFood, a taxa vai para o plano escolhido no momento.
-  await salvarTaxas(db, 'iFood', 0.25);
-  await salvarPlanoIfood(db, 'propria');
-  await salvarTaxas(db, 'iFood', 0.14);
+  await migrar(db);
+  expect(await carregarAjustes(db)).toMatchObject({
+    incluirImpostos: false,
+    metaCmv: 0.3,
+    margemAtencao: 0.08,
+  });
+});
 
-  const propria = await carregarAjustes(db);
-  expect(propria.metaCmv).toBe(0.3);
-  expect(propria.margemAtencao).toBe(0.08);
-  expect(propria.planoIfood).toBe('propria');
-  expect(propria.cobrancas.Loja.taxas).toBe(0.02);
-  expect(propria.cobrancas['99Food'].taxas).toBe(0.15);
-  expect(propria.cobrancas.iFood.taxas).toBe(0.14);
+test('canais são criados no fim, renomeados, com taxas e frete próprios', async () => {
+  const rappi = await criarCanal(db, { nome: ' Rappi ', taxas: 0.2 });
+  await renomearCanal(db, rappi, 'Rappi Turbo');
+  await salvarTaxasCanal(db, rappi, 0.18);
+  await salvarFreteCanal(db, rappi, { freteAtivo: true, frete: 7.5 });
 
-  await salvarPlanoIfood(db, 'parceira');
-  const parceira = await carregarAjustes(db);
-  expect(parceira.cobrancas.iFood.taxas).toBe(0.25);
+  const canais = await listarCanais(db);
+  expect(canais.map((item) => item.nome)).toEqual(['Loja', 'iFood', 'Rappi Turbo']);
+  expect(canais[2]).toEqual({
+    id: rappi,
+    nome: 'Rappi Turbo',
+    taxas: 0.18,
+    freteAtivo: true,
+    frete: 7.5,
+  });
+
+  const repetido = await criarCanal(db, { nome: 'ifood', taxas: 0 }).catch((erro) => erro);
+  expect(ehNomeRepetido(repetido)).toBe(true);
+  const renomeado = await renomearCanal(db, rappi, 'LOJA').catch((erro) => erro);
+  expect(ehNomeRepetido(renomeado)).toBe(true);
+});
+
+test('apagar um canal apaga os preços dos produtos nele', async () => {
+  const { produto } = await criarXBurger();
+  const loja = (await canal('Loja')).id;
+  const ifood = (await canal('iFood')).id;
+  await salvarPreco(db, produto, loja, 29.9);
+  await salvarPreco(db, produto, ifood, 39.9);
+
+  await excluirCanal(db, ifood);
+  expect(await listarPrecos(db, produto)).toEqual({ [loja]: 29.9 });
+  expect((await listarCanais(db)).map((item) => item.nome)).toEqual(['Loja']);
+});
+
+test('as cobranças do canal somam o frete grátis ligado e os impostos, se incluídos', async () => {
+  const ifood = (await canal('iFood')).id;
+  await salvarFreteCanal(db, ifood, { freteAtivo: true, frete: 12.99 });
+  let ajustes = await carregarAjustes(db);
+  expect(obterCobrancas(ajustes, await canal('iFood'))).toEqual({
+    descontoEntrega: 12.99,
+    taxas: 0.262,
+    impostos: 0.04,
+  });
+
+  await salvarFreteCanal(db, ifood, { freteAtivo: false, frete: 12.99 });
+  await salvarIncluirImpostos(db, false);
+  ajustes = await carregarAjustes(db);
+  expect(obterCobrancas(ajustes, await canal('iFood'))).toEqual({
+    descontoEntrega: 0,
+    taxas: 0.262,
+  });
+});
+
+test('a boas-vindas troca os canais pelos escolhidos e mantém os preços dos que ficam', async () => {
+  const { produto } = await criarXBurger();
+  const loja = await canal('Loja');
+  await salvarPreco(db, produto, loja.id, 29.9);
+  await salvarPreco(db, produto, (await canal('iFood')).id, 39.9);
+
+  await definirCanais(db, [
+    { nome: '99Food', taxas: 0.12 },
+    { nome: 'loja', taxas: 0.03 },
+    { nome: 'WhatsApp', taxas: 0 },
+  ]);
+  await concluirBoasVindas(db);
+
+  const ajustes = await carregarAjustes(db);
+  expect(ajustes.configurado).toBe(true);
+  expect(ajustes.canais.map(({ nome, taxas }) => [nome, taxas])).toEqual([
+    ['99Food', 0.12],
+    ['Loja', 0.03],
+    ['WhatsApp', 0],
+  ]);
+  // A Loja é a mesma, com o mesmo preço; o iFood saiu e levou o preço junto.
+  expect(ajustes.canais[1].id).toBe(loja.id);
+  expect(await listarPrecos(db, produto)).toEqual({ [loja.id]: 29.9 });
+
+  await expect(definirCanais(db, [])).rejects.toThrow(/pelo menos um canal/);
+});
+
+test('um banco da versão 4 vira canais com as taxas, o frete e os preços que tinha', async () => {
+  const antigo = criarBancoEmMemoria();
+  await migrar(antigo, 4);
+  // Monta o banco como ele era: três canais fixos, frete grátis em tabela própria e
+  // o iFood no plano em que a loja entrega.
+  await antigo.execAsync(`
+    UPDATE cobrancas SET taxas = 0.04 WHERE canal = 'Loja';
+    INSERT INTO cobrancas (canal, modalidade, desconto_entrega, taxas)
+    VALUES ('99Food', 'padrao', 0, 0.12);
+    UPDATE fretes SET valor = 5 WHERE canal = 'Loja';
+    UPDATE fretes SET valor = 12.99 WHERE canal = 'iFood';
+    INSERT INTO fretes (canal, ativo, valor) VALUES ('99Food', 0, 16);
+    UPDATE ajustes SET plano_ifood = 'propria';
+    INSERT INTO produtos (id, nome) VALUES (1, 'X-Burger');
+    INSERT INTO precos (produto_id, canal, preco)
+    VALUES (1, 'Loja', 29.9), (1, 'iFood', 39.9), (1, '99Food', 35.9);
+  `);
+
+  await migrar(antigo);
+
+  const ajustes = await carregarAjustes(antigo);
+  expect(ajustes.configurado).toBe(true);
+  expect(ajustes.canais.map(({ id, ...resto }) => resto)).toEqual([
+    { nome: 'Loja', taxas: 0.04, freteAtivo: true, frete: 5 },
+    { nome: 'iFood', taxas: 0.152, freteAtivo: true, frete: 12.99 },
+    { nome: '99Food', taxas: 0.12, freteAtivo: false, frete: 16 },
+  ]);
+  const [loja, ifood, noventaENove] = ajustes.canais.map((item) => item.id);
+  expect(await listarPrecos(antigo, 1)).toEqual({
+    [loja]: 29.9,
+    [ifood]: 39.9,
+    [noventaENove]: 35.9,
+  });
+  const versao = await antigo.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  expect(versao!.user_version).toBe(5);
+});
+
+test('um banco da versão 1 com frete nas cobranças chega aos canais com o frete ligado', async () => {
+  const antigo = criarBancoEmMemoria();
+  await migrar(antigo, 1);
+  await antigo.execAsync(`
+    UPDATE cobrancas SET desconto_entrega = 12.99 WHERE canal = 'iFood';
+    UPDATE cobrancas SET desconto_entrega = 5 WHERE canal = 'Loja';
+    INSERT INTO insumos (nome, unidade, preco) VALUES ('Queijo', 'kg', 40);
+  `);
+
+  await migrar(antigo);
+
+  const ajustes = await carregarAjustes(antigo);
+  expect(ajustes.configurado).toBe(true);
+  expect(ajustes.canais.map(({ nome, freteAtivo, frete }) => [nome, freteAtivo, frete])).toEqual([
+    ['Loja', true, 5],
+    ['iFood', true, 12.99],
+  ]);
 });
 
 test('editar um insumo aceita mudar só as maiúsculas e recusa o nome de outro', async () => {

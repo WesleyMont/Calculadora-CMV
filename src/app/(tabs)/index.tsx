@@ -1,13 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { ProdutoCard } from '@/components/produto-card';
 import { ScreenPadding, Tela } from '@/components/tela';
 import { FontFamily, Palette } from '@/constants/theme';
 import { useAjustes } from '@/contexts/ajustes';
-import { CANAIS, type Canal } from '@/data/canais';
 import { obterCobrancas } from '@/db/ajustes';
 import { useProdutos } from '@/hooks/use-produtos';
 import { calcularCmv } from '@/utils/cmv';
@@ -16,9 +15,11 @@ import { normalizar } from '@/utils/formato';
 export default function ProdutosScreen() {
   const { ajustes } = useAjustes();
   const [busca, setBusca] = useState('');
-  const [canal, setCanal] = useState<Canal>('Loja');
+  const [canalId, setCanalId] = useState<number | null>(null);
+  // Se o canal escolhido for apagado em Ajustes, volta para o primeiro.
+  const canal = ajustes.canais.find((item) => item.id === canalId) ?? ajustes.canais[0];
 
-  const produtos = useProdutos(canal);
+  const produtos = useProdutos(canal.id);
   const doCanal = produtos ?? [];
   const meta = `meta de CMV ${Math.round(ajustes.metaCmv * 100)}%`;
   const quantidade = `${doCanal.length} ${doCanal.length === 1 ? 'produto' : 'produtos'}`;
@@ -53,27 +54,31 @@ export default function ProdutosScreen() {
           />
         </View>
 
-        <View style={styles.canais}>
-          {CANAIS.map((item) => {
-            const selecionado = item === canal;
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.canaisRolagem}
+          contentContainerStyle={styles.canais}>
+          {ajustes.canais.map((item) => {
+            const selecionado = item.id === canal.id;
             return (
               <Pressable
-                key={item}
+                key={item.id}
                 accessibilityRole="button"
                 accessibilityState={{ selected: selecionado }}
-                onPress={() => setCanal(item)}
+                onPress={() => setCanalId(item.id)}
                 style={({ pressed }) => [
                   styles.canal,
                   selecionado && styles.canalSelecionado,
                   pressed && styles.pressed,
                 ]}>
                 <Text style={[styles.canalTexto, selecionado && styles.canalTextoSelecionado]}>
-                  {item}
+                  {item.nome}
                 </Text>
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
       </View>
 
       <FlatList
@@ -147,14 +152,20 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: Palette.text,
   },
-  canais: {
+  canaisRolagem: {
     marginTop: 12,
-    flexDirection: 'row',
+    // Os chips encostam na borda da tela ao rolar.
+    marginHorizontal: -ScreenPadding,
+  },
+  canais: {
+    flexGrow: 1,
     gap: 8,
+    paddingHorizontal: ScreenPadding,
   },
   canal: {
-    flex: 1,
+    flexGrow: 1,
     minHeight: 44,
+    paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,

@@ -55,6 +55,7 @@ export default function RootLayout() {
               headerShown: false,
               contentStyle: { backgroundColor: Palette.background },
             }}>
+            <Stack.Screen name="boas-vindas" options={{ gestureEnabled: false }} />
             <Stack.Screen name="produto/novo" options={{ ...cabecalho, title: 'Novo produto' }} />
             <Stack.Screen name="produto/[id]" options={{ ...cabecalho, title: 'Produto' }} />
             <Stack.Screen

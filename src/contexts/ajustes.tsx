@@ -1,29 +1,41 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, type ReactNode, use, useEffect, useState } from 'react';
 
-import type { Canal, PlanoIfood } from '@/data/canais';
 import {
   type Ajustes,
   carregarAjustes,
-  type Frete,
-  salvarFrete,
+  concluirBoasVindas,
   salvarImpostos,
   salvarIncluirImpostos,
   salvarMargemAtencao,
   salvarMetaCmv,
-  salvarPlanoIfood,
-  salvarTaxas,
 } from '@/db/ajustes';
+import {
+  type Canal,
+  criarCanal,
+  definirCanais,
+  excluirCanal,
+  type NovoCanal,
+  renomearCanal,
+  salvarFreteCanal,
+  salvarTaxasCanal,
+} from '@/db/canais';
 
 type AjustesContextValue = {
   ajustes: Ajustes;
   setIncluirImpostos: (incluir: boolean) => void;
   setImpostos: (impostos: number) => void;
-  setFrete: (canal: Canal, frete: Frete) => void;
   setMetaCmv: (meta: number) => void;
   setMargemAtencao: (margem: number) => void;
-  setPlanoIfood: (plano: PlanoIfood) => void;
-  setTaxas: (canal: Canal, taxas: number) => void;
+  // As mudanças de canal devolvem a promessa para a tela tratar, por exemplo, nome repetido.
+  criarCanal: (canal: NovoCanal) => Promise<void>;
+  renomearCanal: (id: number, nome: string) => Promise<void>;
+  setTaxasCanal: (id: number, taxas: number) => Promise<void>;
+  setFreteCanal: (id: number, frete: Pick<Canal, 'freteAtivo' | 'frete'>) => Promise<void>;
+  excluirCanal: (id: number) => Promise<void>;
+  /** Grava os canais e os impostos escolhidos na boas-vindas e não a mostra de novo. */
+  concluirBoasVindas: (canais: NovoCanal[], impostos: number) => Promise<void>;
+  pularBoasVindas: () => Promise<void>;
 };
 
 const AjustesContext = createContext<AjustesContextValue | null>(null);
@@ -42,6 +54,12 @@ export function AjustesProvider({ children }: { children: ReactNode }) {
   if (erro) throw erro;
   if (!ajustes) return null;
 
+  /** Grava e relê os ajustes, para todas as telas verem a mudança. */
+  async function gravar(acao: Promise<unknown>) {
+    await acao;
+    setAjustes(await carregarAjustes(db));
+  }
+
   function setIncluirImpostos(incluirImpostos: boolean) {
     setAjustes((atual) => atual && { ...atual, incluirImpostos });
     salvarIncluirImpostos(db, incluirImpostos).catch(setErro);
@@ -50,11 +68,6 @@ export function AjustesProvider({ children }: { children: ReactNode }) {
   function setImpostos(impostos: number) {
     setAjustes((atual) => atual && { ...atual, impostos });
     salvarImpostos(db, impostos).catch(setErro);
-  }
-
-  function setFrete(canal: Canal, frete: Frete) {
-    setAjustes((atual) => atual && { ...atual, fretes: { ...atual.fretes, [canal]: frete } });
-    salvarFrete(db, canal, frete).catch(setErro);
   }
 
   function setMetaCmv(metaCmv: number) {
@@ -67,35 +80,29 @@ export function AjustesProvider({ children }: { children: ReactNode }) {
     salvarMargemAtencao(db, margemAtencao).catch(setErro);
   }
 
-  // Cada plano tem suas taxas no banco: depois de trocar, relê tudo.
-  function setPlanoIfood(plano: PlanoIfood) {
-    salvarPlanoIfood(db, plano)
-      .then(() => carregarAjustes(db))
-      .then(setAjustes, setErro);
-  }
-
-  function setTaxas(canal: Canal, taxas: number) {
-    setAjustes(
-      (atual) =>
-        atual && {
-          ...atual,
-          cobrancas: { ...atual.cobrancas, [canal]: { ...atual.cobrancas[canal], taxas } },
-        },
-    );
-    salvarTaxas(db, canal, taxas).catch(setErro);
-  }
-
   return (
     <AjustesContext
       value={{
         ajustes,
         setIncluirImpostos,
         setImpostos,
-        setFrete,
-        setMargemAtencao,
         setMetaCmv,
-        setPlanoIfood,
-        setTaxas,
+        setMargemAtencao,
+        criarCanal: (canal) => gravar(criarCanal(db, canal)),
+        renomearCanal: (id, nome) => gravar(renomearCanal(db, id, nome)),
+        setTaxasCanal: (id, taxas) => gravar(salvarTaxasCanal(db, id, taxas)),
+        setFreteCanal: (id, frete) => gravar(salvarFreteCanal(db, id, frete)),
+        excluirCanal: (id) => gravar(excluirCanal(db, id)),
+        concluirBoasVindas: (canais, impostos) =>
+          gravar(
+            (async () => {
+              await definirCanais(db, canais);
+              await salvarImpostos(db, impostos);
+              await salvarIncluirImpostos(db, impostos > 0);
+              await concluirBoasVindas(db);
+            })(),
+          ),
+        pularBoasVindas: () => gravar(concluirBoasVindas(db)),
       }}>
       {children}
     </AjustesContext>

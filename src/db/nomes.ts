@@ -9,7 +9,7 @@ const NOME_REPETIDO = 'NomeRepetido';
  */
 export async function verificarNomeLivre(
   db: SQLiteDatabase,
-  tabela: 'insumos' | 'produtos',
+  tabela: 'insumos' | 'produtos' | 'canais',
   nome: string,
   ignorarId?: number,
 ) {

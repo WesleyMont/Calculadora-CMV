@@ -1,6 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { Canal } from '@/data/canais';
 import { verificarNomeLivre } from '@/db/nomes';
 
 export type Produto = {
@@ -12,14 +11,14 @@ export type Produto = {
   custo: number | null;
 };
 
-/** Todos os produtos, com o preço do canal (se houver). */
-export function listarProdutos(db: SQLiteDatabase, canal: Canal) {
+/** Todos os produtos, com o preço no canal (se houver). */
+export function listarProdutos(db: SQLiteDatabase, canalId: number) {
   return db.getAllAsync<Produto>(
     `SELECT p.id, p.nome, p.custo, precos.preco
        FROM produtos_com_custo p
-       LEFT JOIN precos ON precos.produto_id = p.id AND precos.canal = ?
+       LEFT JOIN precos ON precos.produto_id = p.id AND precos.canal_id = ?
       ORDER BY p.nome`,
-    [canal],
+    [canalId],
   );
 }
 
@@ -50,30 +49,33 @@ export async function excluirProduto(db: SQLiteDatabase, id: number) {
   await db.runAsync('DELETE FROM produtos WHERE id = ?', [id]);
 }
 
-/** Preço de venda em cada canal em que o produto tem preço. */
+/** Preço de venda por id de canal, só nos canais em que o produto tem preço. */
 export async function listarPrecos(db: SQLiteDatabase, produtoId: number) {
-  const linhas = await db.getAllAsync<{ canal: Canal; preco: number }>(
-    'SELECT canal, preco FROM precos WHERE produto_id = ?',
+  const linhas = await db.getAllAsync<{ canal_id: number; preco: number }>(
+    'SELECT canal_id, preco FROM precos WHERE produto_id = ?',
     [produtoId],
   );
-  return Object.fromEntries(linhas.map(({ canal, preco }) => [canal, preco])) as Partial<
-    Record<Canal, number>
+  return Object.fromEntries(linhas.map(({ canal_id, preco }) => [canal_id, preco])) as Partial<
+    Record<number, number>
   >;
 }
 
 export async function salvarPreco(
   db: SQLiteDatabase,
   produtoId: number,
-  canal: Canal,
+  canalId: number,
   preco: number,
 ) {
   await db.runAsync(
-    `INSERT INTO precos (produto_id, canal, preco) VALUES (?, ?, ?)
-     ON CONFLICT (produto_id, canal) DO UPDATE SET preco = excluded.preco`,
-    [produtoId, canal, preco],
+    `INSERT INTO precos (produto_id, canal_id, preco) VALUES (?, ?, ?)
+     ON CONFLICT (produto_id, canal_id) DO UPDATE SET preco = excluded.preco`,
+    [produtoId, canalId, preco],
   );
 }
 
-export async function removerPreco(db: SQLiteDatabase, produtoId: number, canal: Canal) {
-  await db.runAsync('DELETE FROM precos WHERE produto_id = ? AND canal = ?', [produtoId, canal]);
+export async function removerPreco(db: SQLiteDatabase, produtoId: number, canalId: number) {
+  await db.runAsync('DELETE FROM precos WHERE produto_id = ? AND canal_id = ?', [
+    produtoId,
+    canalId,
+  ]);
 }

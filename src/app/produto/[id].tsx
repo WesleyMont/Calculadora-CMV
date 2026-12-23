@@ -9,7 +9,6 @@ import { type DadosFormInsumo, FormInsumo } from '@/components/form-insumo';
 import { ScreenPadding } from '@/components/tela';
 import { FontFamily, Palette } from '@/constants/theme';
 import { useAjustes } from '@/contexts/ajustes';
-import { type Canal, CANAIS } from '@/data/canais';
 import { obterCobrancas } from '@/db/ajustes';
 import { type ItemFicha, listarFicha, removerItemFicha, salvarItemFicha } from '@/db/ficha';
 import { criarInsumo, type Insumo, listarInsumos } from '@/db/insumos';
@@ -39,7 +38,7 @@ type InsumoEditado = Pick<Insumo, 'id' | 'nome' | 'unidade'>;
 
 /** O que está aberto para edição: um preço, a quantidade de um insumo, um insumo novo ou o nome. */
 type Edicao =
-  | { tipo: 'preco'; canal: Canal }
+  | { tipo: 'preco'; canalId: number }
   | { tipo: 'item'; insumo: InsumoEditado }
   | { tipo: 'novo' }
   | { tipo: 'nome' };
@@ -52,7 +51,7 @@ export default function ProdutoScreen() {
   const produtoId = Number(id);
 
   const [produto, setProduto] = useState<Omit<Produto, 'preco'> | null>(null);
-  const [precos, setPrecos] = useState<Partial<Record<Canal, number>>>({});
+  const [precos, setPrecos] = useState<Partial<Record<number, number>>>({});
   const [itens, setItens] = useState<ItemFicha[]>([]);
   const [insumos, setInsumos] = useState<Insumo[]>([]);
   const [edicao, setEdicao] = useState<Edicao | null>(null);
@@ -77,9 +76,9 @@ export default function ProdutoScreen() {
     }, [recarregar]),
   );
 
-  function editarPreco(canal: Canal) {
-    setEdicao({ tipo: 'preco', canal });
-    const preco = precos[canal];
+  function editarPreco(canalId: number) {
+    setEdicao({ tipo: 'preco', canalId });
+    const preco = precos[canalId];
     setTexto(preco === undefined ? '' : preco.toFixed(2).replace('.', ','));
   }
 
@@ -93,13 +92,13 @@ export default function ProdutoScreen() {
     await recarregar();
   }
 
-  async function salvarPrecoDoCanal(canal: Canal) {
+  async function salvarPrecoDoCanal(canalId: number) {
     const preco = lerReais(texto);
     if (preco === null || preco === 0) {
       avisar('Preço inválido', 'Digite um valor como 29,90.');
       return;
     }
-    await salvarPreco(db, produtoId, canal, preco);
+    await salvarPreco(db, produtoId, canalId, preco);
     await fecharERecarregar();
   }
 
@@ -185,18 +184,18 @@ export default function ProdutoScreen() {
       )}
 
       <Text style={styles.secao}>Preço de venda</Text>
-      {CANAIS.map((canal) => {
-        const preco = precos[canal];
+      {ajustes.canais.map((canal) => {
+        const preco = precos[canal.id];
         const cobrancas = obterCobrancas(ajustes, canal);
-        const aberto = edicao?.tipo === 'preco' && edicao.canal === canal;
+        const aberto = edicao?.tipo === 'preco' && edicao.canalId === canal.id;
         return (
-          <View key={canal} style={styles.cartao}>
+          <View key={canal.id} style={styles.cartao}>
             <Pressable
               accessibilityRole="button"
-              accessibilityHint={`Muda o preço em ${canal}`}
+              accessibilityHint={`Muda o preço em ${canal.nome}`}
               style={styles.linha}
-              onPress={() => editarPreco(canal)}>
-              <Text style={styles.nome}>{canal}</Text>
+              onPress={() => editarPreco(canal.id)}>
+              <Text style={styles.nome}>{canal.nome}</Text>
               {preco === undefined ? (
                 <Text style={styles.acao}>Definir preço</Text>
               ) : (
@@ -218,14 +217,14 @@ export default function ProdutoScreen() {
               <EdicaoInline
                 valor={texto}
                 onChange={setTexto}
-                rotulo={`Preço em ${canal}`}
+                rotulo={`Preço em ${canal.nome}`}
                 prefixo="R$"
-                onSalvar={() => salvarPrecoDoCanal(canal)}
+                onSalvar={() => salvarPrecoDoCanal(canal.id)}
                 onRemover={
                   preco === undefined
                     ? undefined
                     : async () => {
-                        await removerPreco(db, produtoId, canal);
+                        await removerPreco(db, produtoId, canal.id);
                         await fecharERecarregar();
                       }
                 }

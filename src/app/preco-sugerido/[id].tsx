@@ -9,7 +9,6 @@ import { CmvBadge } from '@/components/cmv-badge';
 import { ScreenPadding } from '@/components/tela';
 import { FontFamily, Palette } from '@/constants/theme';
 import { useAjustes } from '@/contexts/ajustes';
-import { type Canal, CANAIS } from '@/data/canais';
 import { obterCobrancas } from '@/db/ajustes';
 import { carregarProduto, listarPrecos, type Produto, salvarPreco } from '@/db/produtos';
 import { calcularCmv, calcularPrecoSugerido, calcularSobra } from '@/utils/cmv';
@@ -23,14 +22,14 @@ export default function PrecoSugeridoScreen() {
   const produtoId = Number(id);
 
   const [produto, setProduto] = useState<Omit<Produto, 'preco'> | null>(null);
-  const [precos, setPrecos] = useState<Partial<Record<Canal, number>>>({});
+  const [precos, setPrecos] = useState<Partial<Record<number, number>>>({});
   // Meta em pontos (35 = 35%). Começa na meta de Ajustes e só vale nesta tela.
   const metaAjustes = Math.round(ajustes.metaCmv * 100);
   const [meta, setMeta] = useState(metaAjustes);
   // De 20% a 60%, alargando se a meta de Ajustes estiver fora disso.
   const minimo = Math.min(20, metaAjustes);
   const maximo = Math.max(60, metaAjustes);
-  const [marcados, setMarcados] = useState<Canal[]>([...CANAIS]);
+  const [marcados, setMarcados] = useState(() => ajustes.canais.map((canal) => canal.id));
 
   useEffect(() => {
     Promise.all([carregarProduto(db, produtoId), listarPrecos(db, produtoId)]).then(
@@ -41,9 +40,9 @@ export default function PrecoSugeridoScreen() {
     );
   }, [db, produtoId]);
 
-  function alternar(canal: Canal) {
+  function alternar(canalId: number) {
     setMarcados((atual) =>
-      atual.includes(canal) ? atual.filter((item) => item !== canal) : [...atual, canal],
+      atual.includes(canalId) ? atual.filter((item) => item !== canalId) : [...atual, canalId],
     );
   }
 
@@ -60,10 +59,10 @@ export default function PrecoSugeridoScreen() {
   }
 
   const custo = produto.custo;
-  const sugestoes = CANAIS.map((canal) => {
+  const sugestoes = ajustes.canais.map((canal) => {
     const cobrancas = obterCobrancas(ajustes, canal);
     const sugerido = calcularPrecoSugerido(custo, meta / 100, cobrancas);
-    const atual = precos[canal];
+    const atual = precos[canal.id];
     return {
       canal,
       sugerido,
@@ -75,8 +74,8 @@ export default function PrecoSugeridoScreen() {
 
   async function aplicar() {
     for (const { canal, sugerido } of sugestoes) {
-      if (marcados.includes(canal)) {
-        await salvarPreco(db, produtoId, canal, sugerido);
+      if (marcados.includes(canal.id)) {
+        await salvarPreco(db, produtoId, canal.id, sugerido);
       }
     }
     router.back();
@@ -112,20 +111,20 @@ export default function PrecoSugeridoScreen() {
       </View>
 
       {sugestoes.map(({ canal, sugerido, atual, cmvAtual, sobra }) => {
-        const marcado = marcados.includes(canal);
+        const marcado = marcados.includes(canal.id);
         return (
           <Pressable
-            key={canal}
+            key={canal.id}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: marcado }}
-            accessibilityLabel={`Aplicar em ${canal}`}
+            accessibilityLabel={`Aplicar em ${canal.nome}`}
             style={[styles.cartao, !marcado && styles.desmarcado]}
-            onPress={() => alternar(canal)}>
+            onPress={() => alternar(canal.id)}>
             <View style={styles.linha}>
               <View style={[styles.caixa, marcado && styles.caixaMarcada]}>
                 {marcado && <Text style={styles.check}>✓</Text>}
               </View>
-              <Text style={styles.canal}>{canal}</Text>
+              <Text style={styles.canal}>{canal.nome}</Text>
               <Text style={styles.sugerido}>{formatarReais(sugerido)}</Text>
             </View>
             <View style={styles.linha}>
