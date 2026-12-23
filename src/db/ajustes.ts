@@ -6,6 +6,8 @@ import type { Cobrancas } from '@/utils/cmv';
 export type Ajustes = {
   /** Frações: 0.35 = 35%. */
   metaCmv: number;
+  /** Pontos acima da meta que ainda contam como "Atenção". */
+  margemAtencao: number;
   impostos: number;
   incluirImpostos: boolean;
   planoIfood: PlanoIfood;
@@ -19,6 +21,7 @@ export type Frete = { ativo: boolean; valor: number };
 
 type LinhaAjustes = {
   meta_cmv: number;
+  margem_atencao: number;
   impostos: number;
   incluir_impostos: number;
   plano_ifood: PlanoIfood;
@@ -42,6 +45,7 @@ export async function carregarAjustes(db: SQLiteDatabase): Promise<Ajustes> {
 
   return {
     metaCmv: linha.meta_cmv,
+    margemAtencao: linha.margem_atencao,
     impostos: linha.impostos,
     incluirImpostos: linha.incluir_impostos === 1,
     planoIfood: linha.plano_ifood,
@@ -59,6 +63,10 @@ export async function carregarAjustes(db: SQLiteDatabase): Promise<Ajustes> {
 
 export async function salvarMetaCmv(db: SQLiteDatabase, meta: number) {
   await db.runAsync('UPDATE ajustes SET meta_cmv = ? WHERE id = 1', [meta]);
+}
+
+export async function salvarMargemAtencao(db: SQLiteDatabase, margem: number) {
+  await db.runAsync('UPDATE ajustes SET margem_atencao = ? WHERE id = 1', [margem]);
 }
 
 export async function salvarPlanoIfood(db: SQLiteDatabase, plano: PlanoIfood) {

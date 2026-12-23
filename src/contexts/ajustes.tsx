@@ -9,6 +9,7 @@ import {
   salvarFrete,
   salvarImpostos,
   salvarIncluirImpostos,
+  salvarMargemAtencao,
   salvarMetaCmv,
   salvarPlanoIfood,
   salvarTaxas,
@@ -20,6 +21,7 @@ type AjustesContextValue = {
   setImpostos: (impostos: number) => void;
   setFrete: (canal: Canal, frete: Frete) => void;
   setMetaCmv: (meta: number) => void;
+  setMargemAtencao: (margem: number) => void;
   setPlanoIfood: (plano: PlanoIfood) => void;
   setTaxas: (canal: Canal, taxas: number) => void;
 };
@@ -60,6 +62,11 @@ export function AjustesProvider({ children }: { children: ReactNode }) {
     salvarMetaCmv(db, metaCmv).catch(setErro);
   }
 
+  function setMargemAtencao(margemAtencao: number) {
+    setAjustes((atual) => atual && { ...atual, margemAtencao });
+    salvarMargemAtencao(db, margemAtencao).catch(setErro);
+  }
+
   // Cada plano tem suas taxas no banco: depois de trocar, relê tudo.
   function setPlanoIfood(plano: PlanoIfood) {
     salvarPlanoIfood(db, plano)
@@ -85,6 +92,7 @@ export function AjustesProvider({ children }: { children: ReactNode }) {
         setIncluirImpostos,
         setImpostos,
         setFrete,
+        setMargemAtencao,
         setMetaCmv,
         setPlanoIfood,
         setTaxas,

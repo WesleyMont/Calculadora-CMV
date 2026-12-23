@@ -12,6 +12,7 @@ const MIGRACOES: ((db: SQLiteDatabase) => Promise<void>)[] = [
   criarBanco,
   criarFretes,
   incluirFreteNaLoja,
+  incluirMargemAtencao,
 ];
 
 export async function migrar(db: SQLiteDatabase) {
@@ -147,5 +148,13 @@ async function incluirFreteNaLoja(db: SQLiteDatabase) {
     ALTER TABLE fretes_v3 RENAME TO fretes;
 
     UPDATE cobrancas SET desconto_entrega = 0 WHERE canal = 'Loja';
+  `);
+}
+
+/** Pontos acima da meta que ainda contam como "Atenção": 0.05 = 5 pontos. */
+async function incluirMargemAtencao(db: SQLiteDatabase) {
+  await db.execAsync(`
+    ALTER TABLE ajustes ADD COLUMN margem_atencao REAL NOT NULL DEFAULT 0.05
+      CHECK (margem_atencao > 0 AND margem_atencao < 1);
   `);
 }

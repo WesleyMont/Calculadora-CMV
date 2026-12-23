@@ -39,6 +39,12 @@ export async function criarProduto(db: SQLiteDatabase, nome: string) {
   return lastInsertRowId;
 }
 
+/** Muda o nome. Falha se outro produto já tiver esse nome. */
+export async function renomearProduto(db: SQLiteDatabase, id: number, nome: string) {
+  await verificarNomeLivre(db, 'produtos', nome.trim(), id);
+  await db.runAsync('UPDATE produtos SET nome = ? WHERE id = ?', [nome.trim(), id]);
+}
+
 /** Apaga também os ingredientes e os preços do produto. */
 export async function excluirProduto(db: SQLiteDatabase, id: number) {
   await db.runAsync('DELETE FROM produtos WHERE id = ?', [id]);

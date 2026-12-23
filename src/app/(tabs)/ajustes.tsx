@@ -22,8 +22,15 @@ import { formatarPorcentagem, formatarReais, lerPorcentagem, lerReais } from '@/
 const switchWebProps = Platform.select({ web: { activeThumbColor: Palette.surface } });
 
 export default function AjustesScreen() {
-  const { ajustes, setIncluirImpostos, setImpostos, setMetaCmv, setPlanoIfood, setTaxas } =
-    useAjustes();
+  const {
+    ajustes,
+    setIncluirImpostos,
+    setImpostos,
+    setMargemAtencao,
+    setMetaCmv,
+    setPlanoIfood,
+    setTaxas,
+  } = useAjustes();
   const { impostos, incluirImpostos, planoIfood } = ajustes;
 
   // Taxas + impostos precisam ficar abaixo de 100% em todos os canais.
@@ -48,6 +55,17 @@ export default function AjustesScreen() {
           valor={ajustes.metaCmv}
           validar={(meta) => (meta === 0 ? 'A meta precisa ser maior que 0%.' : null)}
           onSalvar={setMetaCmv}
+        />
+        <CartaoPorcentagem
+          rotulo="Margem de atenção"
+          detalhe={`Até ${formatarPorcentagem(ajustes.metaCmv + ajustes.margemAtencao)} fica Atenção; acima, Alto`}
+          valor={ajustes.margemAtencao}
+          validar={(margem) => {
+            if (margem === 0) return 'A margem precisa ser maior que 0.';
+            if (ajustes.metaCmv + margem >= 1) return 'Somada à meta, passa de 100%.';
+            return null;
+          }}
+          onSalvar={setMargemAtencao}
         />
 
         <Text style={styles.secao}>Impostos</Text>

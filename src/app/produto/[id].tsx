@@ -13,12 +13,14 @@ import { type Canal, CANAIS } from '@/data/canais';
 import { obterCobrancas } from '@/db/ajustes';
 import { type ItemFicha, listarFicha, removerItemFicha, salvarItemFicha } from '@/db/ficha';
 import { criarInsumo, type Insumo, listarInsumos } from '@/db/insumos';
+import { ehNomeRepetido } from '@/db/nomes';
 import {
   carregarProduto,
   excluirProduto,
   listarPrecos,
   type Produto,
   removerPreco,
+  renomearProduto,
   salvarPreco,
 } from '@/db/produtos';
 import { avisar, confirmar } from '@/utils/avisos';
@@ -35,9 +37,12 @@ import {
 
 type InsumoEditado = Pick<Insumo, 'id' | 'nome' | 'unidade'>;
 
-/** O que está aberto para edição: um preço, a quantidade de um insumo ou um insumo novo. */
+/** O que está aberto para edição: um preço, a quantidade de um insumo, um insumo novo ou o nome. */
 type Edicao =
-  { tipo: 'preco'; canal: Canal } | { tipo: 'item'; insumo: InsumoEditado } | { tipo: 'novo' };
+  | { tipo: 'preco'; canal: Canal }
+  | { tipo: 'item'; insumo: InsumoEditado }
+  | { tipo: 'novo' }
+  | { tipo: 'nome' };
 
 export default function ProdutoScreen() {
   const db = useSQLiteContext();
@@ -111,6 +116,27 @@ export default function ProdutoScreen() {
   async function criarEAdicionar({ quantidade, ...insumo }: DadosFormInsumo) {
     const insumoId = await criarInsumo(db, insumo);
     await salvarItemFicha(db, produtoId, insumoId, quantidade!);
+    await fecharERecarregar();
+  }
+
+  function editarNome() {
+    if (!produto) return;
+    setEdicao({ tipo: 'nome' });
+    setTexto(produto.nome);
+  }
+
+  async function salvarNome() {
+    if (!texto.trim()) {
+      avisar('Nome vazio', 'Digite o nome do produto.');
+      return;
+    }
+    try {
+      await renomearProduto(db, produtoId, texto);
+    } catch (erro) {
+      if (!ehNomeRepetido(erro)) throw erro;
+      avisar('Nome repetido', 'Já existe um produto com esse nome.');
+      return;
+    }
     await fecharERecarregar();
   }
 
@@ -294,9 +320,41 @@ export default function ProdutoScreen() {
         </View>
       )}
 
-      <Pressable accessibilityRole="button" style={styles.excluir} onPress={excluir}>
-        <Text style={styles.excluirTexto}>Excluir produto</Text>
-      </Pressable>
+      {edicao?.tipo === 'nome' && (
+        <View style={styles.cartao}>
+          <Text style={styles.nome}>Nome do produto</Text>
+          <TextInput
+            style={styles.campoNome}
+            value={texto}
+            onChangeText={setTexto}
+            accessibilityLabel="Novo nome do produto"
+            autoFocus
+            selectTextOnFocus
+            onSubmitEditing={salvarNome}
+          />
+          <View style={styles.edicao}>
+            <View style={styles.espaco} />
+            <Pressable
+              accessibilityRole="button"
+              style={styles.botaoSecundario}
+              onPress={() => setEdicao(null)}>
+              <Text style={styles.botaoCancelarTexto}>Cancelar</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" style={styles.botao} onPress={salvarNome}>
+              <Text style={styles.botaoTexto}>Salvar</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+
+      <View style={styles.rodape}>
+        <Pressable accessibilityRole="button" style={styles.botaoRodape} onPress={editarNome}>
+          <Text style={styles.acao}>Renomear produto</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" style={styles.botaoRodape} onPress={excluir}>
+          <Text style={styles.excluirTexto}>Excluir produto</Text>
+        </Pressable>
+      </View>
     </ScrollView>
   );
 }
@@ -434,6 +492,18 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   botaoSugeridoTexto: { fontFamily: FontFamily.semiBold, fontSize: 15, color: Palette.primary },
-  excluir: { marginTop: 24, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  rodape: { marginTop: 24, flexDirection: 'row', justifyContent: 'center', gap: 32 },
+  botaoRodape: { minHeight: 44, justifyContent: 'center' },
+  campoNome: {
+    height: 44,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: Palette.primary,
+    borderRadius: 10,
+    fontFamily: FontFamily.regular,
+    fontSize: 15,
+    color: Palette.text,
+  },
+  botaoCancelarTexto: { fontFamily: FontFamily.semiBold, fontSize: 14, color: Palette.text },
   excluirTexto: { fontFamily: FontFamily.semiBold, fontSize: 14, color: Palette.dangerText },
 });

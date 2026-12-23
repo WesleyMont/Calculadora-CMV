@@ -5,6 +5,7 @@ import {
   obterCobrancas,
   salvarFrete,
   salvarIncluirImpostos,
+  salvarMargemAtencao,
   salvarMetaCmv,
   salvarPlanoIfood,
   salvarTaxas,
@@ -20,6 +21,7 @@ import {
   listarPrecos,
   listarProdutos,
   removerPreco,
+  renomearProduto,
   salvarPreco,
 } from '@/db/produtos';
 import { calcularPrecoSugerido } from '@/utils/cmv';
@@ -50,6 +52,7 @@ test('começa sem insumos nem produtos, mas com ajustes e taxas', async () => {
   expect(await listarProdutos(db, 'Loja')).toEqual([]);
   const ajustes = await carregarAjustes(db);
   expect(ajustes.metaCmv).toBe(0.35);
+  expect(ajustes.margemAtencao).toBe(0.05);
   expect(Object.keys(ajustes.cobrancas).sort()).toEqual(['99Food', 'Loja', 'iFood']);
 });
 
@@ -164,6 +167,7 @@ test('um banco da versão 1 ganha o frete dos três canais sem perder o que foi 
   // Volta o banco ao jeito da versão 1: sem a tabela fretes, com o frete dentro das cobranças.
   await db.execAsync(`
     DROP TABLE fretes;
+    ALTER TABLE ajustes DROP COLUMN margem_atencao;
     UPDATE cobrancas SET desconto_entrega = 12.99 WHERE canal = 'iFood';
     UPDATE cobrancas SET desconto_entrega = 16 WHERE canal = '99Food';
     UPDATE cobrancas SET desconto_entrega = 5 WHERE canal = 'Loja';
@@ -177,9 +181,10 @@ test('um banco da versão 1 ganha o frete dos três canais sem perder o que foi 
   expect(obterCobrancas(ajustes, '99Food').descontoEntrega).toBe(16);
   expect(ajustes.fretes.Loja).toEqual({ ativo: true, valor: 5 });
   expect(obterCobrancas(ajustes, 'Loja').descontoEntrega).toBe(5);
+  expect(ajustes.margemAtencao).toBe(0.05);
   expect((await carregarProduto(db, produto))!.custo).toBeCloseTo(9.85, 5);
   const versao = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-  expect(versao!.user_version).toBe(3);
+  expect(versao!.user_version).toBe(4);
 });
 
 test('um banco da versão 2 ganha o frete da Loja e mantém os fretes já ajustados', async () => {
@@ -187,6 +192,7 @@ test('um banco da versão 2 ganha o frete da Loja e mantém os fretes já ajusta
   // Volta o banco ao jeito da versão 2: fretes só do iFood e da 99Food, Loja nas cobranças.
   await db.execAsync(`
     DELETE FROM fretes WHERE canal = 'Loja';
+    ALTER TABLE ajustes DROP COLUMN margem_atencao;
     UPDATE cobrancas SET desconto_entrega = 5 WHERE canal = 'Loja';
     PRAGMA user_version = 2;
   `);
@@ -203,6 +209,7 @@ test('um banco da versão 2 ganha o frete da Loja e mantém os fretes já ajusta
 
 test('a meta, o plano do iFood e as taxas ficam gravados', async () => {
   await salvarMetaCmv(db, 0.3);
+  await salvarMargemAtencao(db, 0.08);
   await salvarTaxas(db, 'Loja', 0.02);
   await salvarTaxas(db, '99Food', 0.15);
   // No iFood, a taxa vai para o plano escolhido no momento.
@@ -212,6 +219,7 @@ test('a meta, o plano do iFood e as taxas ficam gravados', async () => {
 
   const propria = await carregarAjustes(db);
   expect(propria.metaCmv).toBe(0.3);
+  expect(propria.margemAtencao).toBe(0.08);
   expect(propria.planoIfood).toBe('propria');
   expect(propria.cobrancas.Loja.taxas).toBe(0.02);
   expect(propria.cobrancas['99Food'].taxas).toBe(0.15);
@@ -233,5 +241,16 @@ test('editar um insumo aceita mudar só as maiúsculas e recusa o nome de outro'
     unidade: 'kg',
     preco: 48,
   }).catch((erro: unknown) => erro);
+  expect(ehNomeRepetido(falha)).toBe(true);
+});
+
+test('renomear um produto aceita o novo nome e recusa o de outro produto', async () => {
+  const { produto } = await criarXBurger();
+  const outro = await criarProduto(db, 'X-Salada');
+
+  await renomearProduto(db, produto, 'X-Burger da casa');
+  expect((await carregarProduto(db, produto))!.nome).toBe('X-Burger da casa');
+
+  const falha = await renomearProduto(db, outro, 'x-burger da casa').catch((erro: unknown) => erro);
   expect(ehNomeRepetido(falha)).toBe(true);
 });
