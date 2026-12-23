@@ -1,28 +1,21 @@
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { type DadosFormInsumo, FormInsumo } from '@/components/form-insumo';
 import { Icon } from '@/components/icon';
 import { ScreenPadding, Tela } from '@/components/tela';
 import { FontFamily, Palette } from '@/constants/theme';
-import {
-  criarInsumo,
-  excluirInsumo,
-  type Insumo,
-  listarInsumos,
-  salvarPrecoInsumo,
-} from '@/db/insumos';
-import { avisar, confirmar } from '@/utils/avisos';
-import { formatarReais, lerReais } from '@/utils/formato';
+import { criarInsumo, editarInsumo, excluirInsumo, type Insumo, listarInsumos } from '@/db/insumos';
+import { confirmar } from '@/utils/avisos';
+import { formatarReais } from '@/utils/formato';
 
 export default function InsumosScreen() {
   const db = useSQLiteContext();
   const [insumos, setInsumos] = useState<Insumo[] | null>(null);
   const [criando, setCriando] = useState(false);
   const [editandoId, setEditandoId] = useState<number | null>(null);
-  const [texto, setTexto] = useState('');
 
   const recarregar = useCallback(async () => {
     setInsumos(await listarInsumos(db));
@@ -38,7 +31,6 @@ export default function InsumosScreen() {
   function editar(insumo: Insumo) {
     setCriando(false);
     setEditandoId(insumo.id);
-    setTexto(insumo.preco.toFixed(2).replace('.', ','));
   }
 
   async function criar(dados: DadosFormInsumo) {
@@ -47,13 +39,8 @@ export default function InsumosScreen() {
     await recarregar();
   }
 
-  async function salvar(id: number) {
-    const preco = lerReais(texto);
-    if (preco === null) {
-      avisar('Preço inválido', 'Digite um valor como 40,50.');
-      return;
-    }
-    await salvarPrecoInsumo(db, id, preco);
+  async function salvar(id: number, dados: DadosFormInsumo) {
+    await editarInsumo(db, id, dados);
     setEditandoId(null);
     await recarregar();
   }
@@ -95,7 +82,7 @@ export default function InsumosScreen() {
           <View style={styles.cartao}>
             <Pressable
               accessibilityRole="button"
-              accessibilityHint="Muda o preço do insumo"
+              accessibilityHint="Edita o insumo"
               style={styles.linha}
               onPress={() => editar(item)}>
               <View style={styles.info}>
@@ -112,31 +99,22 @@ export default function InsumosScreen() {
             </Pressable>
 
             {editandoId === item.id && (
-              <View style={styles.edicao}>
-                <TextInput
-                  style={styles.campo}
-                  value={texto}
-                  onChangeText={setTexto}
-                  keyboardType="decimal-pad"
-                  accessibilityLabel={`Preço de ${item.nome}`}
-                  autoFocus
-                  selectTextOnFocus
+              <>
+                <FormInsumo
+                  inicial={item}
+                  unidadeTravada={item.usos > 0}
+                  onSalvar={(dados) => salvar(item.id, dados)}
+                  onCancelar={() => setEditandoId(null)}
                 />
-                <Pressable
-                  accessibilityRole="button"
-                  style={styles.botao}
-                  onPress={() => salvar(item.id)}>
-                  <Text style={styles.botaoTexto}>Salvar</Text>
-                </Pressable>
                 {item.usos === 0 && (
                   <Pressable
                     accessibilityRole="button"
-                    style={styles.botaoSecundario}
+                    style={styles.botaoExcluir}
                     onPress={() => excluir(item)}>
-                    <Text style={styles.botaoExcluirTexto}>Excluir</Text>
+                    <Text style={styles.botaoExcluirTexto}>Excluir insumo</Text>
                   </Pressable>
                 )}
-              </View>
+              </>
             )}
           </View>
         )}
@@ -180,34 +158,7 @@ const styles = StyleSheet.create({
   nome: { fontFamily: FontFamily.semiBold, fontSize: 15, color: Palette.text },
   detalhe: { fontFamily: FontFamily.regular, fontSize: 13, color: Palette.textSecondary },
   preco: { fontFamily: FontFamily.semiBold, fontSize: 14, color: Palette.text },
-  edicao: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  campo: {
-    flex: 1,
-    height: 44,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: Palette.primary,
-    borderRadius: 10,
-    fontFamily: FontFamily.regular,
-    fontSize: 15,
-    color: Palette.text,
-  },
-  botao: {
-    height: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    backgroundColor: Palette.primary,
-  },
-  botaoTexto: { fontFamily: FontFamily.bold, fontSize: 14, color: Palette.onPrimary },
-  botaoSecundario: {
-    height: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    borderRadius: 10,
-  },
+  botaoExcluir: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   botaoExcluirTexto: { fontFamily: FontFamily.semiBold, fontSize: 14, color: Palette.dangerText },
   vazio: { marginTop: 24, gap: 6, alignItems: 'center', paddingHorizontal: 12 },
   vazioTitulo: { fontFamily: FontFamily.bold, fontSize: 16, color: Palette.text },

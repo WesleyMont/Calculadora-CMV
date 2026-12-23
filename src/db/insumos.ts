@@ -36,8 +36,19 @@ export async function criarInsumo(db: SQLiteDatabase, { nome, unidade, preco }: 
   return lastInsertRowId;
 }
 
-export async function salvarPrecoInsumo(db: SQLiteDatabase, id: number, preco: number) {
-  await db.runAsync('UPDATE insumos SET preco = ? WHERE id = ?', [preco, id]);
+/** Muda nome, unidade e preço. Falha se outro insumo já tiver esse nome. */
+export async function editarInsumo(
+  db: SQLiteDatabase,
+  id: number,
+  { nome, unidade, preco }: NovoInsumo,
+) {
+  await verificarNomeLivre(db, 'insumos', nome.trim(), id);
+  await db.runAsync('UPDATE insumos SET nome = ?, unidade = ?, preco = ? WHERE id = ?', [
+    nome.trim(),
+    unidade,
+    preco,
+    id,
+  ]);
 }
 
 /** Falha se algum produto ainda usa o insumo. */

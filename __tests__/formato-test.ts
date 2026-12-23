@@ -1,4 +1,10 @@
-import { formatarQuantidade, lerQuantidade, lerReais, quantidadeParaTexto } from '@/utils/formato';
+import {
+  formatarQuantidade,
+  lerQuantidade,
+  lerReais,
+  precoPelaEmbalagem,
+  quantidadeParaTexto,
+} from '@/utils/formato';
 
 test('lê preço com vírgula e recusa texto inválido', () => {
   expect(lerReais('40,50')).toBe(40.5);
@@ -20,4 +26,12 @@ test('quantidade aparece em g, ml ou unidades', () => {
   expect(formatarQuantidade(1, 'un')).toBe('1 un');
   expect(quantidadeParaTexto(0.5, 'un')).toBe('0,5');
   expect(quantidadeParaTexto(0.0125, 'kg')).toBe('12,5');
+});
+
+test('o preço sai da embalagem: valor pago dividido pelo que vem nela', () => {
+  expect(precoPelaEmbalagem('18', '500', 'kg')).toBe(36);
+  expect(precoPelaEmbalagem('7,50', '900', 'L')).toBeCloseTo(8.333, 3);
+  expect(precoPelaEmbalagem('10', '12', 'un')).toBeCloseTo(0.833, 3);
+  expect(precoPelaEmbalagem('18', '0', 'kg')).toBeNull();
+  expect(precoPelaEmbalagem('', '500', 'kg')).toBeNull();
 });

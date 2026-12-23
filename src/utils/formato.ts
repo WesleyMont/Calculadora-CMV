@@ -60,3 +60,14 @@ export function quantidadeParaTexto(quantidade: number, unidade: Unidade) {
 export function formatarQuantidade(quantidade: number, unidade: Unidade) {
   return `${quantidadeParaTexto(quantidade, unidade)} ${medidaDigitada(unidade)}`;
 }
+
+/**
+ * Preço por kg, litro ou unidade a partir da embalagem: R$ 18 por 500 g -> R$ 36/kg.
+ * Devolve `null` enquanto o valor pago ou o tamanho da embalagem não forem válidos.
+ */
+export function precoPelaEmbalagem(pago: string, conteudo: string, unidade: Unidade) {
+  const valor = lerReais(pago);
+  const quantidade = lerQuantidade(conteudo, unidade);
+  if (valor === null || quantidade === null) return null;
+  return valor / quantidade;
+}

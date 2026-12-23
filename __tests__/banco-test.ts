@@ -10,7 +10,7 @@ import {
   salvarTaxas,
 } from '@/db/ajustes';
 import { listarFicha, removerItemFicha, salvarItemFicha } from '@/db/ficha';
-import { criarInsumo, excluirInsumo, listarInsumos, salvarPrecoInsumo } from '@/db/insumos';
+import { criarInsumo, editarInsumo, excluirInsumo, listarInsumos } from '@/db/insumos';
 import { migrar } from '@/db/migracoes';
 import { ehNomeRepetido } from '@/db/nomes';
 import {
@@ -65,7 +65,7 @@ test('o custo é a soma dos ingredientes e acompanha o preço dos insumos', asyn
   const custo = async () => (await carregarProduto(db, produto))!.custo;
 
   expect(await custo()).toBeCloseTo(2.5 + 0.15 * 45 + 0.03 * 20, 5); // 9,85
-  await salvarPrecoInsumo(db, carne, 50);
+  await editarInsumo(db, carne, { nome: 'Acém moído', unidade: 'kg', preco: 50 });
   expect(await custo()).toBeCloseTo(2.5 + 0.15 * 50 + 0.6, 5);
   await salvarItemFicha(db, produto, carne, 0.2); // trocar a quantidade não duplica
   expect(await listarFicha(db, produto)).toHaveLength(3);
@@ -220,4 +220,18 @@ test('a meta, o plano do iFood e as taxas ficam gravados', async () => {
   await salvarPlanoIfood(db, 'parceira');
   const parceira = await carregarAjustes(db);
   expect(parceira.cobrancas.iFood.taxas).toBe(0.25);
+});
+
+test('editar um insumo aceita mudar só as maiúsculas e recusa o nome de outro', async () => {
+  const { carne } = await criarXBurger();
+  await editarInsumo(db, carne, { nome: 'ACÉM MOÍDO', unidade: 'kg', preco: 48 });
+  const editado = (await listarInsumos(db)).find((insumo) => insumo.id === carne);
+  expect(editado).toMatchObject({ nome: 'ACÉM MOÍDO', preco: 48 });
+
+  const falha = await editarInsumo(db, carne, {
+    nome: 'pão brioche',
+    unidade: 'kg',
+    preco: 48,
+  }).catch((erro: unknown) => erro);
+  expect(ehNomeRepetido(falha)).toBe(true);
 });
