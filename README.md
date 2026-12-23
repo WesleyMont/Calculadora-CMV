@@ -1,56 +1,88 @@
-# Welcome to your Expo app 👋
+# Calculadora CMV
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+App para donos de restaurante, lanchonete ou pizzaria saberem **quanto custa cada produto, qual o CMV em cada canal de venda e por quanto vender** para bater a meta.
 
-## Get started
+Você cadastra os insumos com o preço de compra e monta cada produto com as quantidades que usa. O app desconta as taxas do canal (iFood, 99Food, maquininha...), os impostos e o frete grátis que a loja banca, e mostra o que sobra de cada venda.
 
-1. Install dependencies
+<p align="center">
+  <img src="docs/screenshots/produtos.png" width="200" alt="Lista de produtos com CMV por canal" />
+  <img src="docs/screenshots/produto.png" width="200" alt="Ficha do produto com preço por canal" />
+  <img src="docs/screenshots/preco-sugerido.png" width="200" alt="Preço sugerido por canal" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/insumos.png" width="200" alt="Lista de insumos" />
+  <img src="docs/screenshots/ajustes.png" width="200" alt="Ajustes de meta, impostos e canais" />
+  <img src="docs/screenshots/boas-vindas.png" width="200" alt="Tela de boas-vindas" />
+</p>
 
-   ```bash
-   npm install
-   ```
+## O que o app faz
 
-2. Start the app
+- **Insumos:** preço por kg, litro ou unidade. Dá para informar o que pagou e o tamanho da embalagem (ex.: R$ 23,90 por 500 g) e o app calcula o preço por kg. Mudar o preço de um insumo atualiza todos os produtos que usam ele.
+- **Ficha do produto:** ingredientes com a quantidade usada, custo total, preço de venda em cada canal, valor recebido após as taxas e o CMV.
+- **Selo de CMV:** *Na meta*, *Atenção* ou *Alto*, conforme a meta e a margem de atenção definidas em Ajustes.
+- **Preço sugerido:** escolha a meta de CMV no slider e veja o preço ideal em cada canal e quanto sobra por venda. Um toque aplica os preços.
+- **Canais de venda livres:** Loja, Delivery próprio, iFood, 99Food, WhatsApp... Cada canal tem sua taxa (%) e, se a loja paga o frete, o valor por pedido.
+- **Impostos opcionais:** liga ou desliga e informa a alíquota (ex.: 4% no Simples Nacional).
+- **Tudo no aparelho:** os dados ficam num banco SQLite local, sem conta e sem internet.
 
-   ```bash
-   npx expo start
-   ```
+## Como o cálculo funciona
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+recebido       = (preço − frete pago pela loja) × (1 − taxas do canal − impostos)
+CMV            = custo dos ingredientes / recebido
+preço sugerido = arredonda_para_cima(custo / (meta × (1 − taxas − impostos)) + frete) − 0,10
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Exemplo: um X-Burger com custo de R$ 11,52, vendido a R$ 29,90 na loja (0% de taxa, 4% de impostos), rende R$ 28,70 e tem CMV de 40%. Para uma meta de 35%, o preço sugerido na loja é R$ 34,90; no iFood (26,2% de taxa), R$ 47,90.
 
-### Other setup steps
+## Baixar
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+O APK para Android está na página de [Releases](https://github.com/WesleyMont/Calculadora-CMV/releases). No celular, permita a instalação de fontes desconhecidas quando o Android pedir.
 
-## Learn more
+## Tecnologias
 
-To learn more about developing your project with Expo, look at the following resources:
+- [Expo](https://expo.dev) SDK 58, React Native 0.88 e React 19 com React Compiler
+- TypeScript
+- Expo Router (navegação por arquivos, com abas)
+- expo-sqlite, com migrações versionadas por `PRAGMA user_version`
+- Jest + jest-expo, com os testes do banco rodando em SQLite em memória
+- EAS Build para gerar o APK
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Rodar o projeto
 
-## Join the community
+Precisa de Node.js e Yarn.
 
-Join our community of developers creating universal apps.
+```bash
+yarn            # instala as dependências
+yarn start      # abre o Expo; leia o QR code com o app Expo Go
+yarn web        # abre no navegador
+yarn test       # roda os testes
+yarn lint       # verifica o código
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Para gerar o APK (precisa de uma conta Expo):
+
+```bash
+npx eas-cli login
+npx eas-cli build -p android --profile preview
+```
+
+## Estrutura
+
+```
+src/
+  app/              telas (Expo Router)
+    (tabs)/         Produtos, Insumos e Ajustes
+    produto/        ficha do produto e novo produto
+    preco-sugerido/ preço sugerido por canal
+    boas-vindas.tsx primeira configuração
+  components/       formulário de insumo, selo de CMV, cartões
+  contexts/         ajustes carregados para o app todo
+  db/               acesso ao SQLite e migrações
+  utils/            cálculo de CMV, preço sugerido e formatação
+__tests__/          testes do cálculo, da formatação e do banco
+```
+
+## Autor
+
+Wesley ([@WesleyMont](https://github.com/WesleyMont)), dono de pizzaria e delivery, criou o app para resolver um problema do dia a dia do negócio: saber se cada produto dá lucro em cada canal.
