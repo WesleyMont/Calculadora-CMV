@@ -35,9 +35,13 @@ preço sugerido = arredonda_para_cima(custo / (meta × (1 − taxas − impostos
 
 Exemplo: um X-Burger com custo de R$ 11,52, vendido a R$ 29,90 na loja (0% de taxa, 4% de impostos), rende R$ 28,70 e tem CMV de 40%. Para uma meta de 35%, o preço sugerido na loja é R$ 34,90; no iFood (26,2% de taxa), R$ 47,90.
 
-## Baixar
+## Usar o app
 
-O APK para Android está na página de [Releases](https://github.com/WesleyMont/Calculadora-CMV/releases). No celular, permita a instalação de fontes desconhecidas quando o Android pedir.
+- **No navegador (qualquer aparelho):** [wesleymont-calculadora-cmv.expo.app](https://wesleymont-calculadora-cmv.expo.app)
+- **No iPhone:** abra o link no Safari, toque em **Compartilhar** e depois em **Adicionar à Tela de Início**. O app ganha um ícone e abre em tela cheia.
+- **No Android:** baixe o APK na página de [Releases](https://github.com/WesleyMont/Calculadora-CMV/releases). Permita a instalação de fontes desconhecidas quando o Android pedir.
+
+Os dados ficam salvos só no aparelho (no navegador, na versão web).
 
 ## Tecnologias
 
@@ -46,7 +50,7 @@ O APK para Android está na página de [Releases](https://github.com/WesleyMont/
 - Expo Router (navegação por arquivos, com abas)
 - expo-sqlite, com migrações versionadas por `PRAGMA user_version`
 - Jest + jest-expo, com os testes do banco rodando em SQLite em memória
-- EAS Build para gerar o APK
+- EAS Build para gerar o APK e EAS Hosting para a versão web
 
 ## Rodar o projeto
 
@@ -60,10 +64,11 @@ yarn test       # roda os testes
 yarn lint       # verifica o código
 ```
 
-Para gerar o APK (precisa de uma conta Expo):
+Para publicar a versão web e gerar o APK (precisa de uma conta Expo):
 
 ```bash
 npx eas-cli login
+npx expo export --platform web && npx eas-cli deploy --prod
 npx eas-cli build -p android --profile preview
 ```
 

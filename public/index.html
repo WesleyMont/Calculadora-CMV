@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
+    <title>Calculadora CMV</title>
+    <meta name="description" content="Custo, CMV e preço sugerido de cada produto por canal de venda." />
+    <meta name="theme-color" content="#FBF6EE" />
+    <!-- Ao adicionar à Tela de Início do iPhone: abre em tela cheia, com nome e ícone próprios. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="CMV" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- O banco (expo-sqlite) precisa de SharedArrayBuffer, que exige os cabeçalhos COOP/COEP.
+         A hospedagem não deixa configurá-los, então este service worker os adiciona. -->
+    <script src="/coi-serviceworker.js"></script>
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>Ative o JavaScript para usar o app.</noscript>
+    <div id="root"></div>
+  </body>
+</html>
