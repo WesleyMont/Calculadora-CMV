@@ -1,12 +1,27 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, type ReactNode, use, useEffect, useState } from 'react';
 
-import { type Ajustes, carregarAjustes, salvarImpostos, salvarIncluirImpostos } from '@/db/ajustes';
+import type { Canal, PlanoIfood } from '@/data/canais';
+import {
+  type Ajustes,
+  carregarAjustes,
+  type Frete,
+  salvarFrete,
+  salvarImpostos,
+  salvarIncluirImpostos,
+  salvarMetaCmv,
+  salvarPlanoIfood,
+  salvarTaxas,
+} from '@/db/ajustes';
 
 type AjustesContextValue = {
   ajustes: Ajustes;
   setIncluirImpostos: (incluir: boolean) => void;
   setImpostos: (impostos: number) => void;
+  setFrete: (canal: Canal, frete: Frete) => void;
+  setMetaCmv: (meta: number) => void;
+  setPlanoIfood: (plano: PlanoIfood) => void;
+  setTaxas: (canal: Canal, taxas: number) => void;
 };
 
 const AjustesContext = createContext<AjustesContextValue | null>(null);
@@ -35,8 +50,45 @@ export function AjustesProvider({ children }: { children: ReactNode }) {
     salvarImpostos(db, impostos).catch(setErro);
   }
 
+  function setFrete(canal: Canal, frete: Frete) {
+    setAjustes((atual) => atual && { ...atual, fretes: { ...atual.fretes, [canal]: frete } });
+    salvarFrete(db, canal, frete).catch(setErro);
+  }
+
+  function setMetaCmv(metaCmv: number) {
+    setAjustes((atual) => atual && { ...atual, metaCmv });
+    salvarMetaCmv(db, metaCmv).catch(setErro);
+  }
+
+  // Cada plano tem suas taxas no banco: depois de trocar, relê tudo.
+  function setPlanoIfood(plano: PlanoIfood) {
+    salvarPlanoIfood(db, plano)
+      .then(() => carregarAjustes(db))
+      .then(setAjustes, setErro);
+  }
+
+  function setTaxas(canal: Canal, taxas: number) {
+    setAjustes(
+      (atual) =>
+        atual && {
+          ...atual,
+          cobrancas: { ...atual.cobrancas, [canal]: { ...atual.cobrancas[canal], taxas } },
+        },
+    );
+    salvarTaxas(db, canal, taxas).catch(setErro);
+  }
+
   return (
-    <AjustesContext value={{ ajustes, setIncluirImpostos, setImpostos }}>
+    <AjustesContext
+      value={{
+        ajustes,
+        setIncluirImpostos,
+        setImpostos,
+        setFrete,
+        setMetaCmv,
+        setPlanoIfood,
+        setTaxas,
+      }}>
       {children}
     </AjustesContext>
   );

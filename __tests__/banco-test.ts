@@ -1,6 +1,14 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { carregarAjustes, obterCobrancas, salvarIncluirImpostos } from '@/db/ajustes';
+import {
+  carregarAjustes,
+  obterCobrancas,
+  salvarFrete,
+  salvarIncluirImpostos,
+  salvarMetaCmv,
+  salvarPlanoIfood,
+  salvarTaxas,
+} from '@/db/ajustes';
 import { listarFicha, removerItemFicha, salvarItemFicha } from '@/db/ficha';
 import { criarInsumo, excluirInsumo, listarInsumos, salvarPrecoInsumo } from '@/db/insumos';
 import { migrar } from '@/db/migracoes';
@@ -127,4 +135,89 @@ test('as taxas iniciais reproduzem os preços sugeridos do documento', async () 
   const sugerido = (canal: 'Loja' | 'iFood' | '99Food') =>
     calcularPrecoSugerido(16.16, ajustes.metaCmv, obterCobrancas(ajustes, canal));
   expect([sugerido('Loja'), sugerido('iFood'), sugerido('99Food')]).toEqual([55.9, 80.9, 71.9]);
+});
+
+test('o frete grátis começa ligado nos três canais e soma ao valor por pedido', async () => {
+  const ajustes = await carregarAjustes(db);
+  expect(ajustes.fretes).toEqual({
+    Loja: { ativo: true, valor: 5 },
+    iFood: { ativo: true, valor: 12.99 },
+    '99Food': { ativo: true, valor: 16 },
+  });
+  // Sem o frete, nenhum canal tem valor fixo por pedido.
+  expect(ajustes.cobrancas.iFood.descontoEntrega).toBe(0);
+  expect(ajustes.cobrancas.Loja.descontoEntrega).toBe(0);
+  expect(obterCobrancas(ajustes, 'iFood').descontoEntrega).toBe(12.99);
+  expect(obterCobrancas(ajustes, 'Loja').descontoEntrega).toBe(5);
+
+  await salvarFrete(db, 'iFood', { ativo: false, valor: 12.99 });
+  await salvarFrete(db, '99Food', { ativo: true, valor: 9.9 });
+  await salvarFrete(db, 'Loja', { ativo: false, valor: 5 });
+  const depois = await carregarAjustes(db);
+  expect(obterCobrancas(depois, 'Loja').descontoEntrega).toBe(0);
+  expect(obterCobrancas(depois, 'iFood').descontoEntrega).toBe(0);
+  expect(obterCobrancas(depois, '99Food').descontoEntrega).toBe(9.9);
+});
+
+test('um banco da versão 1 ganha o frete dos três canais sem perder o que foi cadastrado', async () => {
+  const { produto } = await criarXBurger();
+  // Volta o banco ao jeito da versão 1: sem a tabela fretes, com o frete dentro das cobranças.
+  await db.execAsync(`
+    DROP TABLE fretes;
+    UPDATE cobrancas SET desconto_entrega = 12.99 WHERE canal = 'iFood';
+    UPDATE cobrancas SET desconto_entrega = 16 WHERE canal = '99Food';
+    UPDATE cobrancas SET desconto_entrega = 5 WHERE canal = 'Loja';
+    PRAGMA user_version = 1;
+  `);
+
+  await migrar(db);
+
+  const ajustes = await carregarAjustes(db);
+  expect(ajustes.fretes.iFood).toEqual({ ativo: true, valor: 12.99 });
+  expect(obterCobrancas(ajustes, '99Food').descontoEntrega).toBe(16);
+  expect(ajustes.fretes.Loja).toEqual({ ativo: true, valor: 5 });
+  expect(obterCobrancas(ajustes, 'Loja').descontoEntrega).toBe(5);
+  expect((await carregarProduto(db, produto))!.custo).toBeCloseTo(9.85, 5);
+  const versao = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  expect(versao!.user_version).toBe(3);
+});
+
+test('um banco da versão 2 ganha o frete da Loja e mantém os fretes já ajustados', async () => {
+  await salvarFrete(db, 'iFood', { ativo: false, valor: 10 });
+  // Volta o banco ao jeito da versão 2: fretes só do iFood e da 99Food, Loja nas cobranças.
+  await db.execAsync(`
+    DELETE FROM fretes WHERE canal = 'Loja';
+    UPDATE cobrancas SET desconto_entrega = 5 WHERE canal = 'Loja';
+    PRAGMA user_version = 2;
+  `);
+
+  await migrar(db);
+
+  const { fretes } = await carregarAjustes(db);
+  expect(fretes).toEqual({
+    Loja: { ativo: true, valor: 5 },
+    iFood: { ativo: false, valor: 10 },
+    '99Food': { ativo: true, valor: 16 },
+  });
+});
+
+test('a meta, o plano do iFood e as taxas ficam gravados', async () => {
+  await salvarMetaCmv(db, 0.3);
+  await salvarTaxas(db, 'Loja', 0.02);
+  await salvarTaxas(db, '99Food', 0.15);
+  // No iFood, a taxa vai para o plano escolhido no momento.
+  await salvarTaxas(db, 'iFood', 0.25);
+  await salvarPlanoIfood(db, 'propria');
+  await salvarTaxas(db, 'iFood', 0.14);
+
+  const propria = await carregarAjustes(db);
+  expect(propria.metaCmv).toBe(0.3);
+  expect(propria.planoIfood).toBe('propria');
+  expect(propria.cobrancas.Loja.taxas).toBe(0.02);
+  expect(propria.cobrancas['99Food'].taxas).toBe(0.15);
+  expect(propria.cobrancas.iFood.taxas).toBe(0.14);
+
+  await salvarPlanoIfood(db, 'parceira');
+  const parceira = await carregarAjustes(db);
+  expect(parceira.cobrancas.iFood.taxas).toBe(0.25);
 });

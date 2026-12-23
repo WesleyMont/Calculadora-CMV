@@ -8,7 +8,11 @@ export const NOME_DO_BANCO = 'calculadora-cmv.db';
  * Cada item leva o banco de uma versão para a seguinte.
  * Para mudar a estrutura, acrescente um item no fim; nunca edite um já publicado.
  */
-const MIGRACOES: ((db: SQLiteDatabase) => Promise<void>)[] = [criarBanco];
+const MIGRACOES: ((db: SQLiteDatabase) => Promise<void>)[] = [
+  criarBanco,
+  criarFretes,
+  incluirFreteNaLoja,
+];
 
 export async function migrar(db: SQLiteDatabase) {
   await db.execAsync('PRAGMA journal_mode = WAL');
@@ -100,4 +104,48 @@ async function criarBanco(db: SQLiteDatabase) {
       [item.canal, item.modalidade, item.descontoEntrega, item.taxas],
     );
   }
+}
+
+/**
+ * v2: frete grátis que a loja banca para o cliente no iFood e na 99Food.
+ * Os valores que estavam em desconto_entrega desses canais eram esse frete e passam para cá.
+ */
+async function criarFretes(db: SQLiteDatabase) {
+  await db.execAsync(`
+    CREATE TABLE fretes (
+      canal TEXT PRIMARY KEY CHECK (canal IN ('iFood', '99Food')),
+      ativo INTEGER NOT NULL CHECK (ativo IN (0, 1)),
+      valor REAL NOT NULL CHECK (valor >= 0)
+    );
+
+    INSERT INTO fretes (canal, ativo, valor)
+    SELECT canal, 1, MAX(desconto_entrega) FROM cobrancas
+     WHERE canal IN ('iFood', '99Food')
+     GROUP BY canal;
+
+    UPDATE cobrancas SET desconto_entrega = 0 WHERE canal IN ('iFood', '99Food');
+  `);
+}
+
+/**
+ * v3: a Loja também dá frete grátis (os R$ 5,00 vão para o entregador da loja).
+ * O SQLite não muda o CHECK de uma tabela, então fretes é recriada com a Loja permitida.
+ */
+async function incluirFreteNaLoja(db: SQLiteDatabase) {
+  await db.execAsync(`
+    CREATE TABLE fretes_v3 (
+      canal TEXT PRIMARY KEY CHECK (canal IN ('Loja', 'iFood', '99Food')),
+      ativo INTEGER NOT NULL CHECK (ativo IN (0, 1)),
+      valor REAL NOT NULL CHECK (valor >= 0)
+    );
+
+    INSERT INTO fretes_v3 (canal, ativo, valor) SELECT canal, ativo, valor FROM fretes;
+    INSERT INTO fretes_v3 (canal, ativo, valor)
+    SELECT 'Loja', 1, desconto_entrega FROM cobrancas WHERE canal = 'Loja';
+
+    DROP TABLE fretes;
+    ALTER TABLE fretes_v3 RENAME TO fretes;
+
+    UPDATE cobrancas SET desconto_entrega = 0 WHERE canal = 'Loja';
+  `);
 }

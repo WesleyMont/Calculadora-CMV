@@ -25,7 +25,11 @@ export default function PrecoSugeridoScreen() {
   const [produto, setProduto] = useState<Omit<Produto, 'preco'> | null>(null);
   const [precos, setPrecos] = useState<Partial<Record<Canal, number>>>({});
   // Meta em pontos (35 = 35%). Começa na meta de Ajustes e só vale nesta tela.
-  const [meta, setMeta] = useState(Math.round(ajustes.metaCmv * 100));
+  const metaAjustes = Math.round(ajustes.metaCmv * 100);
+  const [meta, setMeta] = useState(metaAjustes);
+  // De 20% a 60%, alargando se a meta de Ajustes estiver fora disso.
+  const minimo = Math.min(20, metaAjustes);
+  const maximo = Math.max(60, metaAjustes);
   const [marcados, setMarcados] = useState<Canal[]>([...CANAIS]);
 
   useEffect(() => {
@@ -92,8 +96,8 @@ export default function PrecoSugeridoScreen() {
         </View>
         <Slider
           accessibilityLabel="Meta de CMV"
-          minimumValue={20}
-          maximumValue={60}
+          minimumValue={minimo}
+          maximumValue={maximo}
           step={1}
           value={meta}
           onValueChange={(valor) => setMeta(Math.round(valor))}
@@ -102,8 +106,8 @@ export default function PrecoSugeridoScreen() {
           thumbTintColor={Palette.primary}
         />
         <View style={styles.extremos}>
-          <Text style={styles.detalhe}>20%</Text>
-          <Text style={styles.detalhe}>60%</Text>
+          <Text style={styles.detalhe}>{minimo}%</Text>
+          <Text style={styles.detalhe}>{maximo}%</Text>
         </View>
       </View>
 
