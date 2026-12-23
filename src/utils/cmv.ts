@@ -40,3 +40,10 @@ export function calcularPrecoSugerido(custo: number, meta: number, cobrancas: Co
 export function calcularSobra(custo: number, preco: number, cobrancas: Cobrancas) {
   return calcularRecebido(preco, cobrancas) - custo;
 }
+/**
+ * Custo de um ingrediente no produto. A quantidade é a pronta (no prato) e o rendimento diz
+ * quanto do insumo comprado ela gastou: 150 g de carne com rendimento 0.7 gastam 214 g crus.
+ */
+export function calcularCustoItem(quantidade: number, preco: number, rendimento: number) {
+  return (quantidade * preco) / rendimento;
+}

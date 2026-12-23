@@ -2,7 +2,7 @@
 
 App para donos de restaurante, lanchonete ou pizzaria saberem **quanto custa cada produto, qual o CMV em cada canal de venda e por quanto vender** para bater a meta.
 
-Você cadastra os insumos com o preço de compra e monta cada produto com as quantidades que usa. O app desconta as taxas do canal (iFood, 99Food, maquininha...), os impostos e o frete grátis que a loja banca, e mostra o que sobra de cada venda.
+Você cadastra os insumos com o preço de compra e quanto eles rendem depois de prontos, e monta cada produto com as quantidades que vão no prato. O app desconta as taxas do canal (iFood, 99Food, maquininha...), os impostos e o frete grátis que a loja banca, e mostra o que sobra de cada venda.
 
 <p align="center">
   <img src="docs/screenshots/produtos.png" width="200" alt="Lista de produtos com CMV por canal" />
@@ -10,6 +10,7 @@ Você cadastra os insumos com o preço de compra e monta cada produto com as qua
   <img src="docs/screenshots/preco-sugerido.png" width="200" alt="Preço sugerido por canal" />
 </p>
 <p align="center">
+  <img src="docs/screenshots/rendimento.png" width="200" alt="Rendimento calculado pela pesagem" />
   <img src="docs/screenshots/insumos.png" width="200" alt="Lista de insumos" />
   <img src="docs/screenshots/ajustes.png" width="200" alt="Ajustes de meta, impostos e canais" />
   <img src="docs/screenshots/boas-vindas.png" width="200" alt="Tela de boas-vindas" />
@@ -18,6 +19,7 @@ Você cadastra os insumos com o preço de compra e monta cada produto com as qua
 ## O que o app faz
 
 - **Insumos:** preço por kg, litro ou unidade. Dá para informar o que pagou e o tamanho da embalagem (ex.: R$ 23,90 por 500 g) e o app calcula o preço por kg. Mudar o preço de um insumo atualiza todos os produtos que usam ele.
+- **Rendimento:** a carne perde água na chapa e o arroz cresce na panela. Informe o rendimento em % ou pese antes e depois do preparo (ex.: 1000 g crus viram 700 g prontos = 70%), e o custo passa a considerar o que de fato vai para o prato.
 - **Ficha do produto:** ingredientes com a quantidade usada, custo total, preço de venda em cada canal, valor recebido após as taxas e o CMV.
 - **Selo de CMV:** *Na meta*, *Atenção* ou *Alto*, conforme a meta e a margem de atenção definidas em Ajustes.
 - **Preço sugerido:** escolha a meta de CMV no slider e veja o preço ideal em cada canal e quanto sobra por venda. Um toque aplica os preços.
@@ -28,12 +30,13 @@ Você cadastra os insumos com o preço de compra e monta cada produto com as qua
 ## Como o cálculo funciona
 
 ```
-recebido       = (preço − frete pago pela loja) × (1 − taxas do canal − impostos)
-CMV            = custo dos ingredientes / recebido
-preço sugerido = arredonda_para_cima(custo / (meta × (1 − taxas − impostos)) + frete) − 0,10
+custo do ingrediente = quantidade pronta × preço de compra / rendimento
+recebido             = (preço − frete pago pela loja) × (1 − taxas do canal − impostos)
+CMV                  = custo dos ingredientes / recebido
+preço sugerido       = arredonda_para_cima(custo / (meta × (1 − taxas − impostos)) + frete) − 0,10
 ```
 
-Exemplo: um X-Burger com custo de R$ 11,52, vendido a R$ 29,90 na loja (0% de taxa, 4% de impostos), rende R$ 28,70 e tem CMV de 40%. Para uma meta de 35%, o preço sugerido na loja é R$ 34,90; no iFood (26,2% de taxa), R$ 47,90.
+Exemplo: no X-Burger vão 150 g de blend bovino pronto. A carne custa R$ 42/kg e rende 70%, então esses 150 g custam R$ 9,00 (e não R$ 6,30). Com o pão, o queijo, o molho e a embalagem, o custo fica em R$ 14,22. Vendido a R$ 29,90 na loja (0% de taxa, 4% de impostos), ele rende R$ 28,70 e tem CMV de 50%. Para uma meta de 35%, o preço sugerido na loja é R$ 42,90; no iFood (26,2% de taxa), R$ 58,90.
 
 ## Usar o app
 

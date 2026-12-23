@@ -76,7 +76,7 @@ test('começa vazio, com Loja e iFood sem frete grátis, e pede a boas-vindas', 
   ]);
   expect(await listarProdutos(db, ajustes.canais[0].id)).toEqual([]);
   const versao = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-  expect(versao!.user_version).toBe(5);
+  expect(versao!.user_version).toBe(6);
 });
 
 test('abrir o app de novo não recria o banco nem apaga o que foi cadastrado', async () => {
@@ -273,7 +273,7 @@ test('um banco da versão 4 vira canais com as taxas, o frete e os preços que t
     [noventaENove]: 35.9,
   });
   const versao = await antigo.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-  expect(versao!.user_version).toBe(5);
+  expect(versao!.user_version).toBe(6);
 });
 
 test('um banco da versão 1 com frete nas cobranças chega aos canais com o frete ligado', async () => {
@@ -318,4 +318,23 @@ test('renomear um produto aceita o novo nome e recusa o de outro produto', async
 
   const falha = await renomearProduto(db, outro, 'x-burger da casa').catch((erro: unknown) => erro);
   expect(ehNomeRepetido(falha)).toBe(true);
+});
+
+test('um banco da versão 5 ganha o rendimento em 100%, e o custo passa a dividir por ele', async () => {
+  const antigo = criarBancoEmMemoria();
+  await migrar(antigo, 5);
+  await antigo.execAsync(`
+    INSERT INTO insumos (id, nome, unidade, preco) VALUES (1, 'Blend bovino', 'kg', 42);
+    INSERT INTO produtos (id, nome) VALUES (1, 'X-Burger');
+    INSERT INTO ficha_itens (produto_id, insumo_id, quantidade) VALUES (1, 1, 0.15);
+  `);
+
+  await migrar(antigo);
+
+  const custo = async () => (await carregarProduto(antigo, 1))!.custo;
+  expect(await custo()).toBeCloseTo(6.3, 5); // nada muda até informar o rendimento
+  // 150 g de carne grelhada, que rende 70%, gastam 214 g crus: R$ 9,00.
+  await antigo.runAsync('UPDATE insumos SET rendimento = 0.7 WHERE id = 1');
+  expect(await custo()).toBeCloseTo(9, 5);
+  await expect(antigo.runAsync('UPDATE insumos SET rendimento = 0 WHERE id = 1')).rejects.toThrow();
 });

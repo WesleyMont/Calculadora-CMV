@@ -8,13 +8,15 @@ export type ItemFicha = {
   unidade: Unidade;
   /** Preço do insumo, por kg, por litro ou por unidade. */
   preco: number;
+  /** Quanto do insumo comprado fica pronto: 0.7 = 70%. */
+  rendimento: number;
   /** Na unidade do insumo: 0.15 = 150 g quando ele é por kg. */
   quantidade: number;
 };
 
 export function listarFicha(db: SQLiteDatabase, produtoId: number) {
   return db.getAllAsync<ItemFicha>(
-    `SELECT f.insumo_id AS insumoId, i.nome, i.unidade, i.preco, f.quantidade
+    `SELECT f.insumo_id AS insumoId, i.nome, i.unidade, i.preco, i.rendimento, f.quantidade
        FROM ficha_itens f JOIN insumos i ON i.id = f.insumo_id
       WHERE f.produto_id = ?
       ORDER BY i.nome`,

@@ -2,8 +2,10 @@ import {
   formatarQuantidade,
   lerQuantidade,
   lerReais,
+  lerRendimento,
   precoPelaEmbalagem,
   quantidadeParaTexto,
+  rendimentoPelaPesagem,
 } from '@/utils/formato';
 
 test('lê preço com vírgula e recusa texto inválido', () => {
@@ -34,4 +36,19 @@ test('o preço sai da embalagem: valor pago dividido pelo que vem nela', () => {
   expect(precoPelaEmbalagem('10', '12', 'un')).toBeCloseTo(0.833, 3);
   expect(precoPelaEmbalagem('18', '0', 'kg')).toBeNull();
   expect(precoPelaEmbalagem('', '500', 'kg')).toBeNull();
+});
+
+test('rendimento é digitado em % e pode passar de 100%', () => {
+  expect(lerRendimento('70')).toBe(0.7);
+  expect(lerRendimento('72,5')).toBe(0.725);
+  expect(lerRendimento('250')).toBe(2.5);
+  expect(lerRendimento('0')).toBeNull();
+  expect(lerRendimento('1000')).toBeNull();
+  expect(lerRendimento('abc')).toBeNull();
+});
+
+test('o rendimento sai da pesagem: peso pronto dividido pelo peso cru', () => {
+  expect(rendimentoPelaPesagem('1000', '700', 'kg')).toBeCloseTo(0.7, 5);
+  expect(rendimentoPelaPesagem('500', '1250', 'kg')).toBeCloseTo(2.5, 5);
+  expect(rendimentoPelaPesagem('1000', '', 'kg')).toBeNull();
 });

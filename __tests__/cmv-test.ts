@@ -1,4 +1,10 @@
-import { calcularCmv, calcularPrecoSugerido, calcularRecebido, calcularSobra } from '@/utils/cmv';
+import {
+  calcularCmv,
+  calcularCustoItem,
+  calcularPrecoSugerido,
+  calcularRecebido,
+  calcularSobra,
+} from '@/utils/cmv';
 
 const LOJA = { descontoEntrega: 5, taxas: 0.04, impostos: 0.05 };
 
@@ -44,4 +50,10 @@ test('preço sugerido e sobra por canal do X-Burger (custo R$ 9,85, meta 35%)', 
   expect(calcularPrecoSugerido(custo, 0.35, noventaENove)).toBe(49.9);
   // Na Loja a R$ 35,90: (35,90 - 5,00) * 0,91 = 28,12 recebido; 28,12 - 9,85 = 18,27.
   expect(calcularSobra(custo, 35.9, LOJA)).toBeCloseTo(18.27, 2);
+});
+
+test('o custo do ingrediente usa a quantidade pronta e o rendimento', () => {
+  expect(calcularCustoItem(0.15, 42, 1)).toBeCloseTo(6.3, 5);
+  expect(calcularCustoItem(0.15, 42, 0.7)).toBeCloseTo(9, 5); // carne que perde água
+  expect(calcularCustoItem(0.2, 6, 2.5)).toBeCloseTo(0.48, 5); // arroz que cresce
 });

@@ -23,7 +23,7 @@ import {
   salvarPreco,
 } from '@/db/produtos';
 import { avisar, confirmar } from '@/utils/avisos';
-import { calcularCmv, calcularRecebido } from '@/utils/cmv';
+import { calcularCmv, calcularCustoItem, calcularRecebido } from '@/utils/cmv';
 import {
   formatarPorcentagem,
   formatarQuantidade,
@@ -251,11 +251,14 @@ export default function ProdutoScreen() {
               onPress={() => editarItem(insumo, item.quantidade)}>
               <View style={styles.linha}>
                 <Text style={styles.nome}>{item.nome}</Text>
-                <Text style={styles.valor}>{formatarReais(item.quantidade * item.preco)}</Text>
+                <Text style={styles.valor}>
+                  {formatarReais(calcularCustoItem(item.quantidade, item.preco, item.rendimento))}
+                </Text>
               </View>
               <Text style={styles.detalhe}>
                 {formatarQuantidade(item.quantidade, item.unidade)} · {formatarReais(item.preco)}/
                 {item.unidade}
+                {item.rendimento !== 1 && ` · rende ${formatarPorcentagem(item.rendimento)}`}
               </Text>
             </Pressable>
             {aberto && (

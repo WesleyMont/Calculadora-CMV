@@ -71,3 +71,23 @@ export function precoPelaEmbalagem(pago: string, conteudo: string, unidade: Unid
   if (valor === null || quantidade === null) return null;
   return valor / quantidade;
 }
+/**
+ * Rendimento digitado em %: "70" -> 0.7; "250" -> 2.5 (o arroz cresce ao cozinhar).
+ * Devolve `null` se não estiver entre 1% e 999%.
+ */
+export function lerRendimento(texto: string) {
+  const limpo = texto.trim().replace(',', '.');
+  if (!/^\d{1,3}(\.\d)?$/.test(limpo) || Number(limpo) < 1) return null;
+  return Number(limpo) / 100;
+}
+
+/**
+ * Rendimento pela pesagem: 1000 g cru e 700 g pronto -> 0.7.
+ * Devolve `null` enquanto os dois pesos não forem válidos.
+ */
+export function rendimentoPelaPesagem(antes: string, depois: string, unidade: Unidade) {
+  const cru = lerQuantidade(antes, unidade);
+  const pronto = lerQuantidade(depois, unidade);
+  if (cru === null || pronto === null) return null;
+  return pronto / cru;
+}

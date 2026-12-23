@@ -14,6 +14,7 @@ const MIGRACOES: ((db: SQLiteDatabase) => Promise<void>)[] = [
   incluirFreteNaLoja,
   incluirMargemAtencao,
   criarCanais,
+  incluirRendimento,
 ];
 
 /** `ateVersao` só serve aos testes, para montar um banco antigo. */
@@ -209,5 +210,26 @@ async function criarCanais(db: SQLiteDatabase) {
       CHECK (configurado IN (0, 1));
     UPDATE ajustes SET configurado = 1
      WHERE EXISTS (SELECT 1 FROM produtos) OR EXISTS (SELECT 1 FROM insumos);
+  `);
+}
+
+/**
+ * v6: rendimento do insumo, em fração do que foi comprado. 0.7 = 1 kg cru vira 700 g pronto;
+ * 2.5 = 1 kg de arroz vira 2,5 kg cozido. A quantidade na ficha é a pronta, então o custo do
+ * item passa a ser quantidade × preço ÷ rendimento. Os insumos que já existem ficam com 1 (100%).
+ */
+async function incluirRendimento(db: SQLiteDatabase) {
+  await db.execAsync(`
+    ALTER TABLE insumos ADD COLUMN rendimento REAL NOT NULL DEFAULT 1 CHECK (rendimento > 0);
+
+    DROP VIEW produtos_com_custo;
+    CREATE VIEW produtos_com_custo AS
+    SELECT
+      p.id,
+      p.nome,
+      (SELECT SUM(f.quantidade * i.preco / i.rendimento)
+         FROM ficha_itens f JOIN insumos i ON i.id = f.insumo_id
+        WHERE f.produto_id = p.id) AS custo
+    FROM produtos p;
   `);
 }

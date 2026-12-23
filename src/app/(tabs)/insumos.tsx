@@ -9,7 +9,7 @@ import { ScreenPadding, Tela } from '@/components/tela';
 import { FontFamily, Palette } from '@/constants/theme';
 import { criarInsumo, editarInsumo, excluirInsumo, type Insumo, listarInsumos } from '@/db/insumos';
 import { confirmar } from '@/utils/avisos';
-import { formatarReais } from '@/utils/formato';
+import { formatarPorcentagem, formatarReais } from '@/utils/formato';
 
 export default function InsumosScreen() {
   const db = useSQLiteContext();
@@ -91,6 +91,7 @@ export default function InsumosScreen() {
                   {item.usos === 0
                     ? 'Não usado em produtos'
                     : `Usado em ${item.usos} ${item.usos === 1 ? 'produto' : 'produtos'}`}
+                  {item.rendimento !== 1 && ` · rende ${formatarPorcentagem(item.rendimento)}`}
                 </Text>
               </View>
               <Text style={styles.preco}>
