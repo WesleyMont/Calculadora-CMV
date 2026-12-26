@@ -8,8 +8,8 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, Text, View } from 'react-native';
 
 import { FontFamily, Palette } from '@/constants/theme';
 import { AjustesProvider } from '@/contexts/ajustes';
@@ -27,6 +27,12 @@ const cabecalho = {
   headerTitleStyle: { fontFamily: FontFamily.bold, color: Palette.text },
 } as const;
 
+/**
+ * No navegador, ao recarregar a página, a aba anterior às vezes ainda segura o arquivo do banco
+ * por alguns instantes (acontece no Edge). Então tentamos abrir de novo, a cada meio segundo.
+ */
+const TENTATIVAS_NO_NAVEGADOR = 20;
+
 export default function RootLayout() {
   const [loaded, error] = useFonts({
     PlusJakartaSans_400Regular,
@@ -37,6 +43,23 @@ export default function RootLayout() {
   });
   const ready = loaded || error !== null;
 
+  // Cada nova tentativa troca a `key` do SQLiteProvider, que então abre o banco de novo.
+  const [tentativa, setTentativa] = useState(0);
+  const [erroDoBanco, setErroDoBanco] = useState<Error | null>(null);
+  const tentativaAgendada = useRef(-1);
+
+  function aoFalharBanco(e: Error) {
+    if (tentativaAgendada.current === tentativa) return;
+    tentativaAgendada.current = tentativa;
+    setTimeout(() => {
+      if (Platform.OS === 'web' && tentativa < TENTATIVAS_NO_NAVEGADOR) {
+        setTentativa(tentativa + 1);
+      } else {
+        setErroDoBanco(e);
+      }
+    }, 500);
+  }
+
   useEffect(() => {
     if (ready) {
       SplashScreen.hideAsync();
@@ -45,10 +68,42 @@ export default function RootLayout() {
 
   if (!ready) return null;
 
+  if (erroDoBanco) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: Palette.background,
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 24,
+          gap: 8,
+        }}>
+        <Text style={{ fontFamily: FontFamily.bold, fontSize: 18, color: Palette.text }}>
+          Não foi possível abrir os dados
+        </Text>
+        <Text
+          style={{
+            fontFamily: FontFamily.regular,
+            color: Palette.textSecondary,
+            textAlign: 'center',
+          }}>
+          {Platform.OS === 'web'
+            ? 'Feche as outras abas com a Calculadora CMV e recarregue a página.'
+            : 'Feche o app e abra de novo.'}
+        </Text>
+      </View>
+    );
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: Palette.background }}>
       <StatusBar style="dark" />
-      <SQLiteProvider databaseName={NOME_DO_BANCO} onInit={migrar}>
+      <SQLiteProvider
+        key={tentativa}
+        databaseName={NOME_DO_BANCO}
+        onInit={migrar}
+        onError={aoFalharBanco}>
         <AjustesProvider>
           <Stack
             screenOptions={{

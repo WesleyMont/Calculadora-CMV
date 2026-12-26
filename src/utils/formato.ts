@@ -2,7 +2,9 @@ import type { Unidade } from '@/db/insumos';
 
 /** 34.9 -> "R$ 34,90" */
 export function formatarReais(valor: number) {
-  const [inteiro, centavos] = valor.toFixed(2).split('.');
+  // Arredonda meio centavo para cima: 7,875 vira 7,88 (só toFixed daria 7,87 por causa do float).
+  const arredondado = Math.sign(valor) * (Math.round(Math.abs(valor) * 100 + 1e-6) / 100);
+  const [inteiro, centavos] = arredondado.toFixed(2).split('.');
   return `R$ ${inteiro.replace(/\B(?=(\d{3})+$)/g, '.')},${centavos}`;
 }
 

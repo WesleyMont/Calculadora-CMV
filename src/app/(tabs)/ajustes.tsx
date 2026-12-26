@@ -1,3 +1,4 @@
+import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import {
   Keyboard,
@@ -14,8 +15,10 @@ import {
 import { ScreenPadding, Tela } from '@/components/tela';
 import { FontFamily, Palette } from '@/constants/theme';
 import { useAjustes } from '@/contexts/ajustes';
+import { BackupInvalido, gerarBackup, lerBackup } from '@/db/backup';
 import type { Canal } from '@/db/canais';
 import { ehNomeRepetido } from '@/db/nomes';
+import { escolherArquivoBackup, salvarArquivoBackup } from '@/utils/arquivo-backup';
 import { avisar, confirmar } from '@/utils/avisos';
 import { formatarPorcentagem, formatarReais, lerPorcentagem, lerReais } from '@/utils/formato';
 
@@ -25,7 +28,8 @@ const switchWebProps = Platform.select({ web: { activeThumbColor: Palette.surfac
 const DETALHE_TAXAS = 'Comissão, pagamento online e maquininha';
 
 export default function AjustesScreen() {
-  const { ajustes, setIncluirImpostos, setImpostos, setMargemAtencao, setMetaCmv } = useAjustes();
+  const { ajustes, restauracoes, setIncluirImpostos, setImpostos, setMargemAtencao, setMetaCmv } =
+    useAjustes();
   const { impostos, incluirImpostos, canais } = ajustes;
   const [criando, setCriando] = useState(false);
 
@@ -37,7 +41,9 @@ export default function AjustesScreen() {
 
   return (
     <Tela titulo="Ajustes">
+      {/* Depois de restaurar um backup, a key nova recria os campos com os valores restaurados. */}
       <ScrollView
+        key={restauracoes}
         contentContainerStyle={styles.conteudo}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets>
@@ -106,8 +112,80 @@ export default function AjustesScreen() {
             <Text style={styles.adicionarTexto}>+ Adicionar canal</Text>
           </Pressable>
         )}
+
+        <SecaoBackup />
       </ScrollView>
     </Tela>
+  );
+}
+
+/** "1 produto", "3 produtos". */
+function contar(quantidade: number, palavra: string) {
+  return `${quantidade} ${palavra}${quantidade === 1 ? '' : 's'}`;
+}
+
+/** Salvar uma cópia de tudo num arquivo e restaurar depois, em outro aparelho por exemplo. */
+function SecaoBackup() {
+  const db = useSQLiteContext();
+  const { restaurarBackup } = useAjustes();
+  const [ocupado, setOcupado] = useState(false);
+
+  async function executar(acao: () => Promise<void>) {
+    setOcupado(true);
+    try {
+      await acao();
+    } catch (erro) {
+      const mensagem =
+        erro instanceof BackupInvalido ? erro.message : 'Algo deu errado. Tente de novo.';
+      avisar('Backup', mensagem);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  const salvar = () =>
+    executar(async () => {
+      const backup = await gerarBackup(db);
+      const dia = backup.criadoEm.slice(0, 10);
+      await salvarArquivoBackup(`calculadora-cmv-backup-${dia}.json`, JSON.stringify(backup));
+    });
+
+  const restaurar = () =>
+    executar(async () => {
+      const texto = await escolherArquivoBackup();
+      if (texto === null) return;
+      const backup = lerBackup(texto);
+      const data = new Date(backup.criadoEm).toLocaleDateString('pt-BR');
+      const resumo = `${contar(backup.produtos.length, 'produto')} e ${contar(backup.insumos.length, 'insumo')}`;
+      const mensagem = `Backup de ${data}, com ${resumo}. Os dados de agora serão substituídos.`;
+      if (!(await confirmar('Restaurar backup', mensagem, 'Restaurar'))) return;
+      await restaurarBackup(backup);
+      avisar('Backup restaurado', `Pronto: ${resumo}.`);
+    });
+
+  return (
+    <>
+      <Text style={styles.secao}>Backup</Text>
+      <Text style={[styles.detalhe, styles.explicacao]}>
+        Salve uma cópia dos produtos, insumos e ajustes para trocar de aparelho ou não perder nada.
+      </Text>
+      <View style={[styles.botoes, styles.botoesBackup]}>
+        <Pressable
+          accessibilityRole="button"
+          disabled={ocupado}
+          style={[styles.botaoSecundario, styles.botaoBackup]}
+          onPress={restaurar}>
+          <Text style={styles.botaoSecundarioTexto}>Restaurar backup</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          disabled={ocupado}
+          style={[styles.botao, styles.botaoBackup]}
+          onPress={salvar}>
+          <Text style={styles.botaoTexto}>Salvar backup</Text>
+        </Pressable>
+      </View>
+    </>
   );
 }
 
@@ -515,6 +593,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Palette.border,
     borderRadius: 10,
+  },
+  botoesBackup: {
+    marginTop: 16,
+    marginHorizontal: ScreenPadding,
+  },
+  botaoBackup: {
+    flex: 1,
+    alignItems: 'center',
   },
   botaoSecundarioTexto: { fontFamily: FontFamily.semiBold, fontSize: 14, color: Palette.text },
   adicionar: {

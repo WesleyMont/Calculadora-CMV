@@ -1,5 +1,6 @@
 import {
   formatarQuantidade,
+  formatarReais,
   lerQuantidade,
   lerReais,
   lerRendimento,
@@ -51,4 +52,12 @@ test('o rendimento sai da pesagem: peso pronto dividido pelo peso cru', () => {
   expect(rendimentoPelaPesagem('1000', '700', 'kg')).toBeCloseTo(0.7, 5);
   expect(rendimentoPelaPesagem('500', '1250', 'kg')).toBeCloseTo(2.5, 5);
   expect(rendimentoPelaPesagem('1000', '', 'kg')).toBeNull();
+});
+
+test('formata reais arredondando meio centavo para cima', () => {
+  expect(formatarReais((0.15 * 42) / 0.8)).toBe('R$ 7,88');
+  expect(formatarReais(1.005)).toBe('R$ 1,01');
+  expect(formatarReais(1234.5)).toBe('R$ 1.234,50');
+  expect(formatarReais(0)).toBe('R$ 0,00');
+  expect(formatarReais(-3.5)).toBe('R$ -3,50');
 });

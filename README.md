@@ -26,6 +26,7 @@ Você cadastra os insumos com o preço de compra e quanto eles rendem depois de 
 - **Canais de venda livres:** Loja, Delivery próprio, iFood, 99Food, WhatsApp... Cada canal tem sua taxa (%) e, se a loja paga o frete, o valor por pedido.
 - **Impostos opcionais:** liga ou desliga e informa a alíquota (ex.: 4% no Simples Nacional).
 - **Tudo no aparelho:** os dados ficam num banco SQLite local, sem conta e sem internet.
+- **Backup:** em Ajustes, salve uma cópia de tudo num arquivo (Drive, WhatsApp, e-mail) e restaure em outro celular ou no navegador.
 
 ## Como o cálculo funciona
 
@@ -52,6 +53,7 @@ Os dados ficam salvos só no aparelho (no navegador, na versão web).
 - TypeScript
 - Expo Router (navegação por arquivos, com abas)
 - expo-sqlite, com migrações versionadas por `PRAGMA user_version`
+- expo-file-system, expo-sharing e expo-document-picker para o backup em arquivo
 - Jest + jest-expo, com os testes do banco rodando em SQLite em memória
 - EAS Build para gerar o APK e EAS Hosting para a versão web
 
@@ -87,8 +89,8 @@ src/
   components/       formulário de insumo, selo de CMV, cartões
   contexts/         ajustes carregados para o app todo
   db/               acesso ao SQLite e migrações
-  utils/            cálculo de CMV, preço sugerido e formatação
-__tests__/          testes do cálculo, da formatação e do banco
+  utils/            cálculo de CMV, preço sugerido, formatação e arquivo de backup
+__tests__/          testes do cálculo, da formatação, do banco e do backup
 ```
 
 ## Autor

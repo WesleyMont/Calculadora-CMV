@@ -10,6 +10,7 @@ import {
   salvarMargemAtencao,
   salvarMetaCmv,
 } from '@/db/ajustes';
+import { type Backup, restaurarBackup } from '@/db/backup';
 import {
   type Canal,
   criarCanal,
@@ -23,6 +24,8 @@ import {
 
 type AjustesContextValue = {
   ajustes: Ajustes;
+  /** Quantas vezes um backup foi restaurado; usado como `key` para as telas recriarem os campos. */
+  restauracoes: number;
   setIncluirImpostos: (incluir: boolean) => void;
   setImpostos: (impostos: number) => void;
   setMetaCmv: (meta: number) => void;
@@ -36,6 +39,8 @@ type AjustesContextValue = {
   /** Grava os canais e os impostos escolhidos na boas-vindas e não a mostra de novo. */
   concluirBoasVindas: (canais: NovoCanal[], impostos: number) => Promise<void>;
   pularBoasVindas: () => Promise<void>;
+  /** Troca todos os dados pelos do backup e relê os ajustes. */
+  restaurarBackup: (backup: Backup) => Promise<void>;
 };
 
 const AjustesContext = createContext<AjustesContextValue | null>(null);
@@ -45,6 +50,7 @@ export function AjustesProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
   const [ajustes, setAjustes] = useState<Ajustes | null>(null);
   const [erro, setErro] = useState<unknown>(null);
+  const [restauracoes, setRestauracoes] = useState(0);
 
   useEffect(() => {
     carregarAjustes(db).then(setAjustes, setErro);
@@ -84,6 +90,7 @@ export function AjustesProvider({ children }: { children: ReactNode }) {
     <AjustesContext
       value={{
         ajustes,
+        restauracoes,
         setIncluirImpostos,
         setImpostos,
         setMetaCmv,
@@ -103,6 +110,10 @@ export function AjustesProvider({ children }: { children: ReactNode }) {
             })(),
           ),
         pularBoasVindas: () => gravar(concluirBoasVindas(db)),
+        restaurarBackup: async (backup) => {
+          await gravar(restaurarBackup(db, backup));
+          setRestauracoes((n) => n + 1);
+        },
       }}>
       {children}
     </AjustesContext>
